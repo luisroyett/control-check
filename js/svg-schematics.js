@@ -72,7 +72,7 @@ function renderFaceButtons(cx, cy, profile) {
         const colorAttr = info.color ? `style="--btn-tint: ${info.color}"` : '';
         const iconPath = getButtonIcon(profile.id, idx);
         const content = iconPath
-          ? `<image href="${iconPath}" x="${x - 14}" y="${y - 14}" width="28" height="28" class="svg-btn-icon" pointer-events="none" />`
+          ? `<image href="${iconPath}" x="${x - 16}" y="${y - 16}" width="32" height="32" class="svg-btn-icon" pointer-events="none" />`
           : `<text x="${x}" y="${y + 5}" class="btn-label face-label" pointer-events="none">${info.label}</text>`;
         return `
           <g class="face-btn-group" ${colorAttr}>
@@ -89,6 +89,10 @@ function renderFaceButtons(cx, cy, profile) {
 
 function renderShoulders(profile) {
   const b = profile.buttons;
+  const iconL2 = getButtonIcon(profile.id, 6);
+  const iconL1 = getButtonIcon(profile.id, 4);
+  const iconR2 = getButtonIcon(profile.id, 7);
+  const iconR1 = getButtonIcon(profile.id, 5);
   return `
     <g class="shoulders-assembly">
       <!-- Gatillo Izquierdo (B6) con barra de presión analógica -->
@@ -98,7 +102,9 @@ function renderShoulders(profile) {
         <rect x="120" y="18" width="84" height="32" rx="10" class="btn-shape trigger-hit" data-btn="6">
           <title>${b[6]?.name || 'L2 / LT'} (B6)</title>
         </rect>
-        <text x="162" y="38" class="btn-label shoulder-label" pointer-events="none">${b[6]?.label || 'L2'}</text>
+        ${iconL2
+          ? `<image href="${iconL2}" x="148" y="21" width="28" height="26" class="svg-btn-icon" pointer-events="none" />`
+          : `<text x="162" y="38" class="btn-label shoulder-label" pointer-events="none">${b[6]?.label || 'L2'}</text>`}
         <text x="162" y="12" class="trigger-pct" data-trigger-pct="6">0%</text>
       </g>
 
@@ -106,7 +112,9 @@ function renderShoulders(profile) {
       <rect x="115" y="58" width="94" height="22" rx="9" class="btn-shape bumper-btn" data-btn="4">
         <title>${b[4]?.name || 'L1 / LB'} (B4)</title>
       </rect>
-      <text x="162" y="73" class="btn-label shoulder-label" pointer-events="none">${b[4]?.label || 'L1'}</text>
+      ${iconL1
+        ? `<image href="${iconL1}" x="149" y="59" width="26" height="20" class="svg-btn-icon" pointer-events="none" />`
+        : `<text x="162" y="73" class="btn-label shoulder-label" pointer-events="none">${b[4]?.label || 'L1'}</text>`}
 
       <!-- Gatillo Derecho (B7) con barra de presión analógica -->
       <g class="trigger-group">
@@ -115,7 +123,9 @@ function renderShoulders(profile) {
         <rect x="436" y="18" width="84" height="32" rx="10" class="btn-shape trigger-hit" data-btn="7">
           <title>${b[7]?.name || 'R2 / RT'} (B7)</title>
         </rect>
-        <text x="478" y="38" class="btn-label shoulder-label" pointer-events="none">${b[7]?.label || 'R2'}</text>
+        ${iconR2
+          ? `<image href="${iconR2}" x="464" y="21" width="28" height="26" class="svg-btn-icon" pointer-events="none" />`
+          : `<text x="478" y="38" class="btn-label shoulder-label" pointer-events="none">${b[7]?.label || 'R2'}</text>`}
         <text x="478" y="12" class="trigger-pct" data-trigger-pct="7">0%</text>
       </g>
 
@@ -123,7 +133,9 @@ function renderShoulders(profile) {
       <rect x="431" y="58" width="94" height="22" rx="9" class="btn-shape bumper-btn" data-btn="5">
         <title>${b[5]?.name || 'R1 / RB'} (B5)</title>
       </rect>
-      <text x="478" y="73" class="btn-label shoulder-label" pointer-events="none">${b[5]?.label || 'R1'}</text>
+      ${iconR1
+        ? `<image href="${iconR1}" x="465" y="59" width="26" height="20" class="svg-btn-icon" pointer-events="none" />`
+        : `<text x="478" y="73" class="btn-label shoulder-label" pointer-events="none">${b[5]?.label || 'R1'}</text>`}
     </g>
   `;
 }
@@ -194,11 +206,13 @@ function renderCenterControls(profile) {
       <rect x="206" y="106" width="22" height="36" rx="8" class="btn-shape pill-btn" data-btn="8">
         <title>${b[8]?.name} (B8)</title>
       </rect>
+      <image href="${getButtonIcon(id, 8)}" x="208" y="115" width="18" height="18" class="svg-btn-icon" pointer-events="none" />
       <text x="217" y="156" class="mini-caption">${b[8]?.label}</text>
 
       <rect x="412" y="106" width="22" height="36" rx="8" class="btn-shape pill-btn" data-btn="9">
         <title>${b[9]?.name} (B9)</title>
       </rect>
+      <image href="${getButtonIcon(id, 9)}" x="414" y="115" width="18" height="18" class="svg-btn-icon" pointer-events="none" />
       <text x="423" y="156" class="mini-caption">${b[9]?.label}</text>
 
       <!-- Botón PS (B16) -->
