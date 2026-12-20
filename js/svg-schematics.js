@@ -311,8 +311,15 @@ export function buildControllerSVG(profile) {
 
   return `
     <svg viewBox="0 0 640 390" class="controller-svg" style="--profile-accent: ${profile.accent}" role="img" aria-label="Esquema interactivo de ${profile.name}">
+      <defs>
+        <filter id="shell-shadow" x="-10%" y="-10%" width="120%" height="125%">
+          <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#020617" flood-opacity="0.65" />
+        </filter>
+      </defs>
       ${renderShoulders(profile)}
-      ${renderShell(profile.id)}
+      <g filter="url(#shell-shadow)">
+        ${renderShell(profile.id)}
+      </g>
       ${renderCenterControls(profile)}
       ${leftControls}
       ${rightControls}

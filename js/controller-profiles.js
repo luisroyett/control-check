@@ -206,6 +206,108 @@ export const CONTROLLER_PROFILES = {
 };
 
 /**
+ * Devuelve la ruta al icono SVG de `Gamepad-Prompt-Asset-Pack` para un perfil y botón.
+ */
+export function getButtonIcon(profileId, btnIndex) {
+  const sharedShoulders = {
+    4: 'assets/icons/Shared/shared-L1.svg',
+    5: 'assets/icons/Shared/shared-R1.svg',
+    6: 'assets/icons/Shared/shared-L2.svg',
+    7: 'assets/icons/Shared/shared-R2.svg',
+    10: 'assets/icons/Shared/shared-L3 Click.svg',
+    11: 'assets/icons/Shared/shared-R3 Click.svg',
+    12: 'assets/icons/Shared/shared-D-PAD Up.svg',
+    13: 'assets/icons/Shared/shared-D-PA Down.svg',
+    14: 'assets/icons/Shared/shared-D-PAD Left.svg',
+    15: 'assets/icons/Shared/shared-D-PAD Right.svg',
+  };
+
+  if (profileId === 'ps5' || profileId === 'ps4' || profileId === 'ps3') {
+    const psMap = {
+      0: 'assets/icons/PlayStation/ps-Cross-Color.svg',
+      1: 'assets/icons/PlayStation/ps-Circle-Color.svg',
+      2: 'assets/icons/PlayStation/ps-Square-Color.svg',
+      3: 'assets/icons/PlayStation/ps-Triangle-Color.svg',
+      4: 'assets/icons/Shared/shared-L1.svg',
+      5: 'assets/icons/Shared/shared-R1.svg',
+      6: 'assets/icons/Shared/shared-L2.svg',
+      7: 'assets/icons/Shared/shared-R2.svg',
+      8: profileId === 'ps5'
+        ? 'assets/icons/PlayStation/ps5-Create.svg'
+        : profileId === 'ps4'
+          ? 'assets/icons/PlayStation/ps4-Share.svg'
+          : 'assets/icons/PlayStation/ps3-Select.svg',
+      9: profileId === 'ps3'
+        ? 'assets/icons/PlayStation/ps3-Start.svg'
+        : 'assets/icons/PlayStation/ps5-Option.svg',
+      10: 'assets/icons/Shared/shared-L3 Click.svg',
+      11: 'assets/icons/Shared/shared-R3 Click.svg',
+      12: 'assets/icons/PlayStation/ps-D-PAD Up.svg',
+      13: 'assets/icons/PlayStation/ps-D-PAD Down.svg',
+      14: 'assets/icons/PlayStation/ps-D-PAD Left.svg',
+      15: 'assets/icons/PlayStation/ps-D-PAD Right.svg',
+      16: 'assets/icons/PlayStation/ps-Guide.svg',
+      17: profileId === 'ps5'
+        ? 'assets/icons/PlayStation/ps5-Touchpad Click.svg'
+        : 'assets/icons/PlayStation/ps4-Touchpad Click.svg',
+      18: 'assets/icons/PlayStation/ps5-Mute.svg',
+    };
+    return psMap[btnIndex] || null;
+  }
+
+  if (profileId === 'xbox') {
+    const xboxMap = {
+      ...sharedShoulders,
+      0: 'assets/icons/Shared/shared-A-Color.svg',
+      1: 'assets/icons/Shared/shared-B-Color.svg',
+      2: 'assets/icons/Shared/shared-X-Color.svg',
+      3: 'assets/icons/Shared/shared-Y-Color.svg',
+      4: 'assets/icons/Shared/shared-Left Bumper.svg',
+      5: 'assets/icons/Shared/shared-Right Bumper.svg',
+      6: 'assets/icons/Shared/shared-Left Trigger.svg',
+      7: 'assets/icons/Shared/shared-Right Trigger.svg',
+      8: 'assets/icons/Xbox/xbox-View.svg',
+      9: 'assets/icons/Xbox/xbox-Menu.svg',
+      16: 'assets/icons/Xbox/xbox-Guide.svg',
+      17: 'assets/icons/Xbox/xbox-Share.svg',
+    };
+    return xboxMap[btnIndex] || null;
+  }
+
+  if (profileId === 'switch-pro' || profileId === 'wiiu-pro') {
+    const nintendoMap = {
+      ...sharedShoulders,
+      0: 'assets/icons/Nintendo/nintendo-positional prompt B.svg',
+      1: 'assets/icons/Nintendo/nintendo-positional prompt A.svg',
+      2: 'assets/icons/Nintendo/nintendo-positional prompt Y.svg',
+      3: 'assets/icons/Nintendo/nintendo-positional prompt X.svg',
+      4: 'assets/icons/Nintendo/nintendo-L.svg',
+      5: 'assets/icons/Nintendo/nintendo-R.svg',
+      6: 'assets/icons/Nintendo/nintendo-ZL.svg',
+      7: 'assets/icons/Nintendo/nintendo-ZR.svg',
+      8: 'assets/icons/Nintendo/nintendo-Minus.svg',
+      9: 'assets/icons/Nintendo/nintendo-Plus.svg',
+      16: 'assets/icons/Nintendo/nintendoswitch-Guide.svg',
+      17: 'assets/icons/Nintendo/nintendoswitch-Capture.svg',
+    };
+    return nintendoMap[btnIndex] || null;
+  }
+
+  // Genérico / DirectInput (soporta 0..32)
+  const genericMap = {
+    ...sharedShoulders,
+    8: 'assets/icons/Shared/shared-Select.svg',
+    9: 'assets/icons/Shared/shared-Start.svg',
+    16: 'assets/icons/Shared/shared-Guide.svg',
+  };
+  if (genericMap[btnIndex]) return genericMap[btnIndex];
+  if (btnIndex >= 0 && btnIndex <= 32) {
+    return `assets/icons/DirectInput/directinput-${btnIndex}.svg`;
+  }
+  return null;
+}
+
+/**
  * Extrae Vendor ID y Product ID en hexadecimal (minúsculas) si están presentes en gamepad.id.
  * Ejemplos de formatos:
  * - "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"

@@ -1,4 +1,4 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds } from './controller-profiles.js';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js';
 import { buildControllerSVG } from './svg-schematics.js';
 import { GamepadEngine } from './gamepad-engine.js';
 
@@ -123,16 +123,21 @@ function bindSimulationPointerEvents() {
 }
 
 function ensureRawMatrix(buttonCount, axisCount, profile) {
-  if (buttonCount !== lastRawButtonCount) {
+  if (buttonCount !== lastRawButtonCount || els.rawButtonsGrid.dataset.profileId !== profile.id) {
     lastRawButtonCount = buttonCount;
+    els.rawButtonsGrid.dataset.profileId = profile.id;
     els.rawButtonsGrid.innerHTML = Array.from({ length: buttonCount }, (_, i) => {
       const info = profile.buttons[i];
       const shortLabel = info ? info.label : `B${i}`;
       const title = info ? `${info.name} (B${i})` : `Botón adicional B${i}`;
+      const iconPath = getButtonIcon(profile.id, i);
+      const labelHtml = iconPath
+        ? `<img src="${iconPath}" class="prompt-icon" alt="${shortLabel}" />`
+        : `<span class="raw-btn-lbl">${shortLabel}</span>`;
       return `
         <div class="raw-btn-cell" data-raw-btn="${i}" title="${title}">
           <span class="raw-btn-idx">B${i}</span>
-          <span class="raw-btn-lbl">${shortLabel}</span>
+          ${labelHtml}
           <span class="raw-btn-val">0.00</span>
         </div>
       `;
@@ -264,6 +269,8 @@ function logButtonEvent(btnIndex, value, snapshot) {
   const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
   const info = profile.buttons[btnIndex];
   const label = info ? `${info.label} (${info.name})` : `Botón B${btnIndex}`;
+  const iconPath = getButtonIcon(profile.id, btnIndex);
+  const iconHtml = iconPath ? `<img src="${iconPath}" class="log-icon" alt="" />` : '';
   const time = new Date().toLocaleTimeString('es-ES', { hour12: false });
 
   eventCount += 1;
@@ -271,6 +278,7 @@ function logButtonEvent(btnIndex, value, snapshot) {
   item.className = 'log-item';
   item.innerHTML = `
     <span class="log-time">${time}</span>
+    ${iconHtml}
     <span class="log-btn">${label}</span>
     <span class="log-val">${Math.round(value * 100)}%</span>
   `;
