@@ -1,7 +1,9 @@
+import { getButtonIcon } from './controller-profiles.js';
+
 /**
  * Generador de esquemas SVG interactivos de alta precisión para cada tipo de control.
- * Todos los elementos interactivos exponen atributos `data-btn` y `data-stick`
- * para actualización en tiempo real a 60fps y soporte de modo simulación.
+ * Integra los iconos SVG de Gamepad-Prompt-Asset-Pack directamente sobre los botones
+ * del esquema y expone `data-btn` / `data-stick` para actualización a 60fps.
  */
 
 function renderStick(side, cx, cy, clickBtnIndex, label) {
@@ -56,24 +58,28 @@ function renderDPad(cx, cy, profile) {
 function renderFaceButtons(cx, cy, profile) {
   const b = profile.buttons;
   const positions = [
-    { idx: 3, x: cx, y: cy - 30 },     // Top (△ / Y / X / 4)
-    { idx: 1, x: cx + 30, y: cy },     // Right (○ / B / A / 2)
-    { idx: 0, x: cx, y: cy + 30 },     // Bottom (✕ / A / B / 1)
-    { idx: 2, x: cx - 30, y: cy },     // Left (□ / X / Y / 3)
+    { idx: 3, x: cx, y: cy - 31 },     // Top (△ / Y / X / 4)
+    { idx: 1, x: cx + 31, y: cy },     // Right (○ / B / A / 2)
+    { idx: 0, x: cx, y: cy + 31 },     // Bottom (✕ / A / B / 1)
+    { idx: 2, x: cx - 31, y: cy },     // Left (□ / X / Y / 3)
   ];
 
   return `
     <g class="face-buttons-assembly">
-      <circle cx="${cx}" cy="${cy}" r="50" class="face-well" />
+      <circle cx="${cx}" cy="${cy}" r="52" class="face-well" />
       ${positions.map(({ idx, x, y }) => {
         const info = b[idx] || { label: String(idx), name: `Botón ${idx}` };
         const colorAttr = info.color ? `style="--btn-tint: ${info.color}"` : '';
+        const iconPath = getButtonIcon(profile.id, idx);
+        const content = iconPath
+          ? `<image href="${iconPath}" x="${x - 14}" y="${y - 14}" width="28" height="28" class="svg-btn-icon" pointer-events="none" />`
+          : `<text x="${x}" y="${y + 5}" class="btn-label face-label" pointer-events="none">${info.label}</text>`;
         return `
           <g class="face-btn-group" ${colorAttr}>
-            <circle cx="${x}" cy="${y}" r="16" class="btn-shape face-btn" data-btn="${idx}">
+            <circle cx="${x}" cy="${y}" r="16.5" class="btn-shape face-btn" data-btn="${idx}">
               <title>${info.name} (B${idx})</title>
             </circle>
-            <text x="${x}" y="${y + 5}" class="btn-label face-label" pointer-events="none">${info.label}</text>
+            ${content}
           </g>
         `;
       }).join('')}
@@ -126,15 +132,27 @@ function renderShell(profileId) {
   switch (profileId) {
     case 'ps5':
       return `
-        <!-- Carcasa DualSense PS5 (bicolor futurista) -->
+        <!-- Carcasa DualSense PS5 (bicolor con luz LED lateral) -->
         <path d="M 110 92 Q 160 76 230 88 L 410 88 Q 480 76 530 92 C 570 112 595 200 582 296 C 572 364 522 390 486 356 L 444 292 Q 395 276 320 276 Q 245 276 196 292 L 154 356 C 118 390 68 364 58 296 C 45 200 70 112 110 92 Z" class="shell-body shell-ps5" />
-        <path d="M 218 232 Q 320 218 422 232 L 442 290 Q 380 272 320 272 Q 260 272 198 290 Z" class="shell-trim-dark" />
+        <path d="M 218 228 Q 320 212 422 228 L 444 292 Q 382 273 320 273 Q 258 273 196 292 Z" class="shell-trim-dark" />
+        <line x1="234" y1="98" x2="226" y2="168" class="dualsense-led" />
+        <line x1="406" y1="98" x2="414" y2="168" class="dualsense-led" />
       `;
     case 'ps4':
+      return `
+        <!-- Carcasa DualShock 4 -->
+        <path d="M 115 95 Q 165 80 228 92 L 412 92 Q 475 80 525 95 C 562 115 588 205 574 295 C 564 360 515 384 480 348 L 442 288 Q 385 270 320 270 Q 255 270 198 288 L 160 348 C 125 384 76 360 66 295 C 52 205 78 115 115 95 Z" class="shell-body shell-ps4" />
+      `;
     case 'ps3':
       return `
-        <!-- Carcasa DualShock 4 / DualShock 3 -->
-        <path d="M 115 95 Q 165 80 228 92 L 412 92 Q 475 80 525 95 C 562 115 588 205 574 295 C 564 360 515 384 480 348 L 442 288 Q 385 270 320 270 Q 255 270 198 288 L 160 348 C 125 384 76 360 66 295 C 52 205 78 115 115 95 Z" class="shell-body shell-ps" />
+        <!-- Carcasa DualShock 3 / SIXAXIS -->
+        <path d="M 115 95 Q 165 80 228 92 L 412 92 Q 475 80 525 95 C 562 115 588 205 574 295 C 564 360 515 384 480 348 L 442 288 Q 385 270 320 270 Q 255 270 198 288 L 160 348 C 125 384 76 360 66 295 C 52 205 78 115 115 95 Z" class="shell-body shell-ps3" />
+        <!-- Indicador LED de jugador PS3 -->
+        <rect x="292" y="96" width="56" height="8" rx="4" class="ps3-led-bar" />
+        <circle cx="303" cy="100" r="2" class="ps3-led-on" />
+        <circle cx="314" cy="100" r="2" class="ps3-led-off" />
+        <circle cx="326" cy="100" r="2" class="ps3-led-off" />
+        <circle cx="337" cy="100" r="2" class="ps3-led-off" />
       `;
     case 'xbox':
       return `
@@ -184,16 +202,16 @@ function renderCenterControls(profile) {
       <text x="423" y="156" class="mini-caption">${b[9]?.label}</text>
 
       <!-- Botón PS (B16) -->
-      <circle cx="320" cy="210" r="15" class="btn-shape home-btn" data-btn="16">
+      <circle cx="320" cy="208" r="16" class="btn-shape home-btn" data-btn="16">
         <title>${b[16]?.name} (B16)</title>
       </circle>
-      <text x="320" y="214" class="btn-label home-label" pointer-events="none">PS</text>
+      <image href="${getButtonIcon(id, 16)}" x="309" y="197" width="22" height="22" class="svg-btn-icon" pointer-events="none" />
 
       ${id === 'ps5' ? `
-        <rect x="304" y="236" width="32" height="10" rx="5" class="btn-shape pill-btn" data-btn="18">
+        <rect x="302" y="236" width="36" height="12" rx="6" class="btn-shape pill-btn" data-btn="18">
           <title>${b[18]?.name} (B18)</title>
         </rect>
-        <text x="320" y="257" class="mini-caption">MUTE</text>
+        <text x="320" y="259" class="mini-caption">MUTE</text>
       ` : ''}
     `;
   }
@@ -264,7 +282,9 @@ function renderCenterControls(profile) {
     <circle cx="320" cy="172" r="16" class="btn-shape home-btn" data-btn="16">
       <title>${b[16]?.name || 'Home'} (B16)</title>
     </circle>
-    <text x="320" y="176" class="btn-label home-label" pointer-events="none">${b[16]?.label || '●'}</text>
+    ${getButtonIcon(id, 16)
+      ? `<image href="${getButtonIcon(id, 16)}" x="309" y="161" width="22" height="22" class="svg-btn-icon" pointer-events="none" />`
+      : `<text x="320" y="176" class="btn-label home-label" pointer-events="none">${b[16]?.label || '●'}</text>`}
   `;
 }
 

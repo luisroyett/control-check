@@ -392,10 +392,15 @@ body {
   stroke-width: 2.2;
 }
 
-.shell-ps5 { fill: #e2e8f0; stroke: #94a3b8; }
-.shell-ps5 ~ .face-buttons-assembly .face-label,
-.shell-ps5 ~ .dpad-assembly .dpad-arrow { fill: #e2e8f0; }
-.shell-trim-dark { fill: #0f172a; }
+.shell-ps5 { fill: #e4e4e7; stroke: #a1a1aa; }
+.shell-ps4 { fill: #18181b; stroke: #3f3f46; }
+.shell-ps3 { fill: #0f1014; stroke: #3f3f46; }
+.shell-trim-dark { fill: #09090b; }
+.dualsense-led { stroke: #38bdf8; stroke-width: 3; stroke-linecap: round; opacity: 0.85; filter: drop-shadow(0 0 6px #38bdf8); }
+.ps3-led-bar { fill: #09090b; stroke: #27272a; stroke-width: 1; }
+.ps3-led-on { fill: #ef4444; filter: drop-shadow(0 0 4px #ef4444); }
+.ps3-led-off { fill: #27272a; }
+.svg-btn-icon { transition: transform 0.06s ease; }
 .shell-xbox { fill: #18202c; stroke: #334155; }
 .shell-switch { fill: #232733; stroke: #475569; }
 .shell-wiiu { fill: #161b26; stroke: #334155; }
