@@ -1,0 +1,413 @@
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds } from './controller-profiles.js';
+import { buildControllerSVG } from './svg-schematics.js';
+import { GamepadEngine } from './gamepad-engine.js';
+
+const els = {
+  statusPill: document.getElementById('status-pill'),
+  statusText: document.getElementById('status-text'),
+  pollingBadge: document.getElementById('polling-badge'),
+  slotButtons: document.querySelectorAll('.slot-btn'),
+  profileSelect: document.getElementById('profile-select'),
+  detectedChip: document.getElementById('detected-chip'),
+  simToggleBtn: document.getElementById('sim-toggle-btn'),
+  vibrateBtn: document.getElementById('vibrate-btn'),
+  clearBtn: document.getElementById('clear-btn'),
+  helpBtn: document.getElementById('help-btn'),
+  helpModal: document.getElementById('help-modal'),
+  closeHelpBtn: document.getElementById('close-help-btn'),
+  svgStage: document.getElementById('svg-stage'),
+  emptyOverlay: document.getElementById('empty-overlay'),
+  activateSimOverlayBtn: document.getElementById('activate-sim-overlay-btn'),
+  deadzoneSlider: document.getElementById('deadzone-slider'),
+  deadzoneValue: document.getElementById('deadzone-value'),
+  // Telemetry
+  lxVal: document.getElementById('lx-val'),
+  lyVal: document.getElementById('ly-val'),
+  rxVal: document.getElementById('rx-val'),
+  ryVal: document.getElementById('ry-val'),
+  leftRadarDot: document.getElementById('left-radar-dot'),
+  rightRadarDot: document.getElementById('right-radar-dot'),
+  leftDriftBadge: document.getElementById('left-drift-badge'),
+  rightDriftBadge: document.getElementById('right-drift-badge'),
+  // Hardware info & raw matrix
+  hwName: document.getElementById('hw-name'),
+  hwIds: document.getElementById('hw-ids'),
+  hwMapping: document.getElementById('hw-mapping'),
+  rawButtonsGrid: document.getElementById('raw-buttons-grid'),
+  rawAxesList: document.getElementById('raw-axes-list'),
+  eventLog: document.getElementById('event-log'),
+  toast: document.getElementById('toast'),
+};
+
+let currentProfileId = 'ps5';
+let manualOverride = 'auto';
+let deadzone = 0.08;
+let lastRawButtonCount = 0;
+let lastRawAxisCount = 0;
+let eventCount = 0;
+
+function showToast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.add('visible');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => els.toast.classList.remove('visible'), 2800);
+}
+
+function renderSchematic(profileId) {
+  const profile = CONTROLLER_PROFILES[profileId] || CONTROLLER_PROFILES.generic;
+  currentProfileId = profile.id;
+  els.svgStage.innerHTML = buildControllerSVG(profile);
+  bindSimulationPointerEvents();
+}
+
+function bindSimulationPointerEvents() {
+  const svg = els.svgStage.querySelector('svg');
+  if (!svg) return;
+
+  // Botones clickeables en modo simulación
+  svg.querySelectorAll('[data-btn]').forEach((el) => {
+    const idx = Number(el.dataset.btn);
+    const press = (e) => {
+      if (!engine.simulationMode) return;
+      e.preventDefault();
+      engine.setSimButton(idx, true, 1);
+    };
+    const release = () => {
+      if (!engine.simulationMode) return;
+      engine.setSimButton(idx, false, 0);
+    };
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointerleave', release);
+  });
+
+  // Joysticks arrastrables en modo simulación
+  svg.querySelectorAll('[data-stick-zone]').forEach((zone) => {
+    const side = zone.dataset.stickZone;
+    const cx = Number(zone.dataset.centerX);
+    const cy = Number(zone.dataset.centerY);
+    let dragging = false;
+
+    const updateFromPointer = (e) => {
+      const rect = svg.getBoundingClientRect();
+      const scaleX = 640 / rect.width;
+      const scaleY = 390 / rect.height;
+      const px = (e.clientX - rect.left) * scaleX;
+      const py = (e.clientY - rect.top) * scaleY;
+      const dx = (px - cx) / 22;
+      const dy = (py - cy) / 22;
+      const mag = Math.hypot(dx, dy);
+      const nx = mag > 1 ? dx / mag : dx;
+      const ny = mag > 1 ? dy / mag : dy;
+      engine.setSimStick(side, nx, ny);
+    };
+
+    zone.addEventListener('pointerdown', (e) => {
+      if (!engine.simulationMode) return;
+      dragging = true;
+      zone.setPointerCapture(e.pointerId);
+      updateFromPointer(e);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (!dragging || !engine.simulationMode) return;
+      updateFromPointer(e);
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      engine.setSimStick(side, 0, 0);
+    };
+    zone.addEventListener('pointerup', endDrag);
+    zone.addEventListener('pointercancel', endDrag);
+  });
+}
+
+function ensureRawMatrix(buttonCount, axisCount, profile) {
+  if (buttonCount !== lastRawButtonCount) {
+    lastRawButtonCount = buttonCount;
+    els.rawButtonsGrid.innerHTML = Array.from({ length: buttonCount }, (_, i) => {
+      const info = profile.buttons[i];
+      const shortLabel = info ? info.label : `B${i}`;
+      const title = info ? `${info.name} (B${i})` : `Botón adicional B${i}`;
+      return `
+        <div class="raw-btn-cell" data-raw-btn="${i}" title="${title}">
+          <span class="raw-btn-idx">B${i}</span>
+          <span class="raw-btn-lbl">${shortLabel}</span>
+          <span class="raw-btn-val">0.00</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (axisCount !== lastRawAxisCount) {
+    lastRawAxisCount = axisCount;
+    const axisNames = ['Stick Izq X', 'Stick Izq Y', 'Stick Der X', 'Stick Der Y'];
+    els.rawAxesList.innerHTML = Array.from({ length: axisCount }, (_, i) => `
+      <div class="raw-axis-row" data-raw-axis="${i}">
+        <span class="raw-axis-name">${axisNames[i] || `Eje ${i}`}</span>
+        <div class="raw-axis-bar-bg">
+          <div class="raw-axis-bar-fill" data-raw-axis-fill="${i}"></div>
+        </div>
+        <span class="raw-axis-val" data-raw-axis-val="${i}">0.000</span>
+      </div>
+    `).join('');
+  }
+}
+
+function updateStickTelemetry(side, x, y) {
+  const isLeft = side === 'left';
+  const xEl = isLeft ? els.lxVal : els.rxVal;
+  const yEl = isLeft ? els.lyVal : els.ryVal;
+  const dotEl = isLeft ? els.leftRadarDot : els.rightRadarDot;
+  const badgeEl = isLeft ? els.leftDriftBadge : els.rightDriftBadge;
+
+  xEl.textContent = x.toFixed(3);
+  yEl.textContent = y.toFixed(3);
+
+  // Radar SVG (centro 50,50, radio máximo 38)
+  dotEl.setAttribute('cx', (50 + x * 38).toFixed(1));
+  dotEl.setAttribute('cy', (50 + y * 38).toFixed(1));
+
+  const mag = Math.hypot(x, y);
+  if (mag <= deadzone) {
+    badgeEl.textContent = 'Centrado ✓';
+    badgeEl.className = 'drift-badge ok';
+  } else if (mag < 0.25) {
+    badgeEl.textContent = 'Posible Drift ⚠';
+    badgeEl.className = 'drift-badge warn';
+  } else {
+    badgeEl.textContent = 'En movimiento';
+    badgeEl.className = 'drift-badge active';
+  }
+}
+
+function updateVisuals(snapshot) {
+  const svg = els.svgStage.querySelector('svg');
+  if (!svg) return;
+
+  const buttons = snapshot ? snapshot.buttons : [];
+  const axes = snapshot ? snapshot.axes : [0, 0, 0, 0];
+
+  // Botones en SVG
+  svg.querySelectorAll('[data-btn]').forEach((el) => {
+    const idx = Number(el.dataset.btn);
+    const btn = buttons[idx];
+    const active = Boolean(btn && (btn.pressed || btn.value > 0.1));
+    el.classList.toggle('is-pressed', active);
+  });
+
+  // Gatillos analógicos (B6 y B7)
+  [6, 7].forEach((idx) => {
+    const val = buttons[idx]?.value || 0;
+    const fill = svg.querySelector(`[data-trigger-fill="${idx}"]`);
+    const pct = svg.querySelector(`[data-trigger-pct="${idx}"]`);
+    if (fill) {
+      fill.style.clipPath = `inset(0 ${(1 - val) * 100}% 0 0 round 10px)`;
+      fill.style.opacity = val > 0.02 ? '1' : '0';
+    }
+    if (pct) {
+      pct.textContent = `${Math.round(val * 100)}%`;
+    }
+  });
+
+  // Joysticks en SVG
+  const lx = axes[0] ?? 0;
+  const ly = axes[1] ?? 0;
+  const rx = axes[2] ?? 0;
+  const ry = axes[3] ?? 0;
+
+  const leftCap = svg.querySelector('[data-stick="left"]');
+  const rightCap = svg.querySelector('[data-stick="right"]');
+  if (leftCap) {
+    const zone = svg.querySelector('[data-stick-zone="left"]');
+    const cx = Number(zone.dataset.centerX);
+    const cy = Number(zone.dataset.centerY);
+    leftCap.setAttribute('transform', `translate(${(cx + lx * 20).toFixed(2)}, ${(cy + ly * 20).toFixed(2)})`);
+  }
+  if (rightCap) {
+    const zone = svg.querySelector('[data-stick-zone="right"]');
+    const cx = Number(zone.dataset.centerX);
+    const cy = Number(zone.dataset.centerY);
+    rightCap.setAttribute('transform', `translate(${(cx + rx * 20).toFixed(2)}, ${(cy + ry * 20).toFixed(2)})`);
+  }
+
+  // Telemetría numérica
+  updateStickTelemetry('left', lx, ly);
+  updateStickTelemetry('right', rx, ry);
+
+  // Matriz cruda adaptable (cualquier cantidad de botones y ejes)
+  const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
+  ensureRawMatrix(buttons.length, axes.length, profile);
+
+  buttons.forEach((btn, i) => {
+    const cell = els.rawButtonsGrid.querySelector(`[data-raw-btn="${i}"]`);
+    if (!cell) return;
+    const isPressed = btn.pressed || btn.value > 0.1;
+    cell.classList.toggle('active', isPressed);
+    cell.querySelector('.raw-btn-val').textContent = btn.value.toFixed(2);
+  });
+
+  axes.forEach((val, i) => {
+    const fill = els.rawAxesList.querySelector(`[data-raw-axis-fill="${i}"]`);
+    const label = els.rawAxesList.querySelector(`[data-raw-axis-val="${i}"]`);
+    if (fill) {
+      const pct = ((val + 1) / 2) * 100;
+      fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+    if (label) {
+      label.textContent = val.toFixed(3);
+    }
+  });
+}
+
+function logButtonEvent(btnIndex, value, snapshot) {
+  const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
+  const info = profile.buttons[btnIndex];
+  const label = info ? `${info.label} (${info.name})` : `Botón B${btnIndex}`;
+  const time = new Date().toLocaleTimeString('es-ES', { hour12: false });
+
+  eventCount += 1;
+  const item = document.createElement('li');
+  item.className = 'log-item';
+  item.innerHTML = `
+    <span class="log-time">${time}</span>
+    <span class="log-btn">${label}</span>
+    <span class="log-val">${Math.round(value * 100)}%</span>
+  `;
+
+  if (els.eventLog.querySelector('.log-empty')) {
+    els.eventLog.innerHTML = '';
+  }
+  els.eventLog.prepend(item);
+  while (els.eventLog.children.length > 25) {
+    els.eventLog.lastElementChild.remove();
+  }
+}
+
+const engine = new GamepadEngine({
+  onConnectionChange: (slots, connectedPad) => {
+    if (connectedPad) {
+      const det = detectControllerProfile(connectedPad);
+      showToast(`Conectado: ${det.detectedLabel}`);
+      if (manualOverride === 'auto' && det.profile.id !== currentProfileId) {
+        renderSchematic(det.profile.id);
+      }
+    }
+  },
+  onButtonEvent: logButtonEvent,
+  onFrame: ({ snapshot, slots, avgHz }) => {
+    els.pollingBadge.textContent = `${avgHz} Hz`;
+
+    // Actualizar barra de ranuras (Slots 1-4)
+    els.slotButtons.forEach((btn, idx) => {
+      const hasPad = Boolean(slots[idx]);
+      btn.classList.toggle('connected', hasPad);
+      btn.classList.toggle('active', idx === engine.activeSlot);
+    });
+
+    if (snapshot) {
+      els.emptyOverlay.classList.add('hidden');
+      const det = snapshot.source === 'hardware'
+        ? detectControllerProfile(snapshot.rawGamepad)
+        : { profile: CONTROLLER_PROFILES[manualOverride === 'auto' ? currentProfileId : manualOverride], detectedLabel: 'Modo Simulación Activo' };
+
+      const targetProfileId = manualOverride === 'auto' ? det.profile.id : manualOverride;
+      if (targetProfileId !== currentProfileId) {
+        renderSchematic(targetProfileId);
+      }
+
+      els.statusPill.className = snapshot.source === 'hardware' ? 'status-pill online' : 'status-pill sim';
+      els.statusText.textContent = snapshot.source === 'hardware'
+        ? `Conectado: ${det.profile.shortName}`
+        : `Simulación: ${CONTROLLER_PROFILES[currentProfileId].shortName}`;
+      els.detectedChip.textContent = det.detectedLabel;
+
+      const { vendor, product } = parseHardwareIds(snapshot.id);
+      els.hwName.textContent = snapshot.id;
+      els.hwIds.textContent = vendor && product ? `VID: ${vendor.toUpperCase()} · PID: ${product.toUpperCase()}` : 'USB / Bluetooth / Estándar';
+      els.hwMapping.textContent = snapshot.mapping === 'standard' ? 'Estándar W3C' : 'Mapeo Personalizado / Genérico';
+      els.vibrateBtn.disabled = !snapshot.hasVibration;
+    } else {
+      els.emptyOverlay.classList.remove('hidden');
+      els.statusPill.className = 'status-pill waiting';
+      els.statusText.textContent = 'Esperando control...';
+      els.detectedChip.textContent = 'Sin señal';
+      els.hwName.textContent = 'Ningún control activo';
+      els.hwIds.textContent = '—';
+      els.hwMapping.textContent = '—';
+      els.vibrateBtn.disabled = true;
+    }
+
+    els.simToggleBtn.classList.toggle('active', engine.simulationMode);
+    els.simToggleBtn.setAttribute('aria-pressed', String(engine.simulationMode));
+
+    updateVisuals(snapshot);
+  },
+});
+
+// Controles de interfaz (Heurística #3: Control y libertad del usuario)
+els.profileSelect.addEventListener('change', (e) => {
+  manualOverride = e.target.value;
+  if (manualOverride !== 'auto') {
+    renderSchematic(manualOverride);
+  }
+});
+
+els.slotButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const slot = Number(btn.dataset.slot);
+    engine.setActiveSlot(slot);
+    lastRawButtonCount = 0;
+    lastRawAxisCount = 0;
+  });
+});
+
+els.simToggleBtn.addEventListener('click', () => {
+  engine.setSimulationMode(!engine.simulationMode);
+  showToast(engine.simulationMode ? 'Modo Simulación activado: haz clic en botones o arrastra los joysticks' : 'Modo Simulación desactivado');
+});
+
+els.activateSimOverlayBtn.addEventListener('click', () => {
+  engine.setSimulationMode(true);
+});
+
+els.vibrateBtn.addEventListener('click', async () => {
+  const res = await engine.testVibration();
+  showToast(res.ok ? 'Vibración enviada al control ✓' : res.reason);
+});
+
+els.clearBtn.addEventListener('click', () => {
+  els.eventLog.innerHTML = '<li class="log-empty">Presiona botones del control para registrar eventos...</li>';
+  engine.resetSimState();
+  showToast('Historial reiniciado');
+});
+
+els.deadzoneSlider.addEventListener('input', (e) => {
+  deadzone = Number(e.target.value);
+  els.deadzoneValue.textContent = `${Math.round(deadzone * 100)}%`;
+});
+
+// Modal de ayuda (Heurística #10: Ayuda y documentación)
+els.helpBtn.addEventListener('click', () => els.helpModal.showModal());
+els.closeHelpBtn.addEventListener('click', () => els.helpModal.close());
+els.helpModal.addEventListener('click', (e) => {
+  if (e.target === els.helpModal) els.helpModal.close();
+});
+
+// Atajos de teclado (Heurística #7: Flexibilidad y eficiencia)
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (['1', '2', '3', '4'].includes(e.key)) {
+    engine.setActiveSlot(Number(e.key) - 1);
+  } else if (e.key.toLowerCase() === 'm') {
+    engine.setSimulationMode(!engine.simulationMode);
+  } else if (e.key.toLowerCase() === 'r') {
+    els.clearBtn.click();
+  } else if (e.key === '?') {
+    els.helpModal.showModal();
+  }
+});
+
+// Inicialización
+renderSchematic('ps5');
+engine.start();

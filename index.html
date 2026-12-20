@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verificador de Controles — PS3 / PS4 / PS5 / Xbox / Nintendo / PC</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🎮</div>
+      <div>
+        <h1>ControlCheck</h1>
+        <p class="subtitle">Verificación en tiempo real · PS3 / PS4 / PS5 · Xbox · Switch / Wii U · PC Genérico</p>
+      </div>
+    </div>
+
+    <div class="topbar-status">
+      <div id="status-pill" class="status-pill waiting" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="status-text">Esperando control...</span>
+      </div>
+      <span id="polling-badge" class="polling-badge" title="Frecuencia de muestreo (Heurística #1: Visibilidad del estado)">60 Hz</span>
+      <button id="help-btn" class="icon-btn" title="Ayuda y Heurísticas de Nielsen (?)" aria-label="Abrir ayuda">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Barra de control y libertad del usuario (Heurísticas #3, #4, #7) -->
+    <section class="toolbar" aria-label="Controles de sesión">
+      <div class="slot-group" role="group" aria-label="Ranuras de control">
+        <span class="toolbar-label">Ranura:</span>
+        <button class="slot-btn active" data-slot="0" title="Ranura 1 (Tecla 1)">P1</button>
+        <button class="slot-btn" data-slot="1" title="Ranura 2 (Tecla 2)">P2</button>
+        <button class="slot-btn" data-slot="2" title="Ranura 3 (Tecla 3)">P3</button>
+        <button class="slot-btn" data-slot="3" title="Ranura 4 (Tecla 4)">P4</button>
+      </div>
+
+      <div class="profile-group">
+        <label for="profile-select" class="toolbar-label">Esquema:</label>
+        <select id="profile-select" class="select-input">
+          <option value="auto">Automático (Detección inteligente)</option>
+          <option value="ps5">PlayStation 5 (DualSense)</option>
+          <option value="ps4">PlayStation 4 (DualShock 4)</option>
+          <option value="ps3">PlayStation 3 (DualShock 3)</option>
+          <option value="xbox">Xbox (360 / One / Series X|S)</option>
+          <option value="switch-pro">Nintendo Switch Pro</option>
+          <option value="wiiu-pro">Nintendo Wii U Pro</option>
+          <option value="generic">Genérico / Otros controles PC</option>
+        </select>
+        <span id="detected-chip" class="detected-chip">Sin señal</span>
+      </div>
+
+      <div class="actions-group">
+        <button id="sim-toggle-btn" class="btn btn-secondary" aria-pressed="false" title="Probar botones y joysticks con el mouse (Tecla M)">
+          Simulador
+        </button>
+        <button id="vibrate-btn" class="btn btn-secondary" disabled title="Enviar pulso de vibración al control">
+          Vibrar
+        </button>
+        <button id="clear-btn" class="btn btn-ghost" title="Limpiar historial de eventos (Tecla R)">
+          Limpiar
+        </button>
+      </div>
+    </section>
+
+    <!-- Grid principal: Esquema visual + Telemetría -->
+    <section class="main-grid">
+      <div class="card stage-card">
+        <div id="svg-stage" class="svg-stage"></div>
+
+        <!-- Estado vacío amigable (Heurística #5 y #9: Prevención y recuperación de errores) -->
+        <div id="empty-overlay" class="empty-overlay">
+          <div class="empty-box">
+            <h2>Conecta tu control y presiona cualquier botón</h2>
+            <p>
+              Por seguridad del navegador, los controles USB o Bluetooth se activan al pulsar un botón
+              (por ejemplo <strong>✕</strong>, <strong>A</strong> o <strong>Start</strong>).
+            </p>
+            <p class="empty-hint">
+              Compatible con PS3, PS4, PS5, Xbox, Nintendo Switch Pro, Wii U Pro y controles genéricos PC.
+            </p>
+            <button id="activate-sim-overlay-btn" class="btn btn-primary">
+              Probar en Modo Simulación
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="telemetry-column">
+        <!-- Joystick Izquierdo -->
+        <div class="card stick-card">
+          <div class="card-header">
+            <h3>Joystick Izquierdo (L)</h3>
+            <span id="left-drift-badge" class="drift-badge ok">Centrado ✓</span>
+          </div>
+          <div class="stick-telemetry">
+            <svg viewBox="0 0 100 100" class="radar-svg" aria-hidden="true">
+              <circle cx="50" cy="50" r="40" class="radar-ring" />
+              <circle cx="50" cy="50" r="6" class="radar-deadzone" />
+              <line x1="10" y1="50" x2="90" y2="50" class="radar-axis" />
+              <line x1="50" y1="10" x2="50" y2="90" class="radar-axis" />
+              <circle id="left-radar-dot" cx="50" cy="50" r="4.5" class="radar-dot" />
+            </svg>
+            <div class="coords-grid">
+              <div class="coord-box">
+                <span class="coord-label">Eje X</span>
+                <span id="lx-val" class="coord-value">0.000</span>
+              </div>
+              <div class="coord-box">
+                <span class="coord-label">Eje Y</span>
+                <span id="ly-val" class="coord-value">0.000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Joystick Derecho -->
+        <div class="card stick-card">
+          <div class="card-header">
+            <h3>Joystick Derecho (R)</h3>
+            <span id="right-drift-badge" class="drift-badge ok">Centrado ✓</span>
+          </div>
+          <div class="stick-telemetry">
+            <svg viewBox="0 0 100 100" class="radar-svg" aria-hidden="true">
+              <circle cx="50" cy="50" r="40" class="radar-ring" />
+              <circle cx="50" cy="50" r="6" class="radar-deadzone" />
+              <line x1="10" y1="50" x2="90" y2="50" class="radar-axis" />
+              <line x1="50" y1="10" x2="50" y2="90" class="radar-axis" />
+              <circle id="right-radar-dot" cx="50" cy="50" r="4.5" class="radar-dot" />
+            </svg>
+            <div class="coords-grid">
+              <div class="coord-box">
+                <span class="coord-label">Eje X</span>
+                <span id="rx-val" class="coord-value">0.000</span>
+              </div>
+              <div class="coord-box">
+                <span class="coord-label">Eje Y</span>
+                <span id="ry-val" class="coord-value">0.000</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ajuste de Zona Muerta e Info de Hardware -->
+        <div class="card info-card">
+          <div class="card-header">
+            <h3>Diagnóstico y Hardware</h3>
+          </div>
+          <div class="deadzone-control">
+            <div class="deadzone-row">
+              <label for="deadzone-slider">Tolerancia de Drift (Zona Muerta)</label>
+              <span id="deadzone-value" class="mono">8%</span>
+            </div>
+            <input id="deadzone-slider" type="range" min="0.02" max="0.25" step="0.01" value="0.08" />
+          </div>
+          <dl class="hw-list">
+            <div><dt>Dispositivo</dt><dd id="hw-name">Ningún control activo</dd></div>
+            <div><dt>Identificador</dt><dd id="hw-ids" class="mono">—</dd></div>
+            <div><dt>Mapeo</dt><dd id="hw-mapping">—</dd></div>
+          </dl>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Sección inferior: Matriz adaptable para controles genéricos / no listados + Historial -->
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-header">
+          <h3>Matriz Completa de Botones y Ejes (Soporte Universal)</h3>
+          <span class="card-hint">Muestra automáticamente todos los botones y ejes, incluso de controles no listados</span>
+        </div>
+        <div id="raw-buttons-grid" class="raw-buttons-grid"></div>
+        <div id="raw-axes-list" class="raw-axes-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Historial de Pulsaciones</h3>
+        </div>
+        <ul id="event-log" class="event-log">
+          <li class="log-empty">Presiona botones del control para registrar eventos...</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de Ayuda y Heurísticas de Nielsen (Heurística #10) -->
+  <dialog id="help-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Guía Rápida y Diseño UX (Heurísticas de Nielsen)</h2>
+        <button id="close-help-btn" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>¿Por qué no aparece mi control al conectarlo?</strong><br />
+        Los navegadores modernos bloquean la lectura del control hasta que presionas cualquier botón físico por privacidad. Pulsa <em>Start</em>, <em>A</em> o <em>✕</em> para activarlo.</p>
+        <p><strong>Atajos de teclado:</strong> <code>1–4</code> cambia de ranura · <code>M</code> activa el Modo Simulación · <code>R</code> limpia el historial.</p>
+        <h4>Heurísticas de Nielsen aplicadas:</h4>
+        <ul>
+          <li><strong>Visibilidad del estado:</strong> Indicador de conexión en vivo, frecuencia (Hz) y porcentaje de gatillos.</li>
+          <li><strong>Mundo real:</strong> Esquemas fieles a PS3/PS4/PS5, Xbox, Switch Pro, Wii U Pro y PC genérico.</li>
+          <li><strong>Control y libertad:</strong> Selector manual de esquema, ranuras P1–P4 y modo simulación.</li>
+          <li><strong>Prevención y diagnóstico de errores:</strong> Detector visual de <em>stick drift</em> con umbral configurable.</li>
+          <li><strong>Reconocimiento antes que recuerdo:</strong> Etiquetas nativas e índices <code>B0–B18</code> al pasar el cursor.</li>
+        </ul>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
