@@ -1,6 +1,6 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js';
-import { buildControllerSVG } from './svg-schematics.js';
-import { GamepadEngine } from './gamepad-engine.js';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=4';
+import { buildControllerSVG } from './svg-schematics.js?v=4';
+import { GamepadEngine } from './gamepad-engine.js?v=4';
 
 const els = {
   statusPill: document.getElementById('status-pill'),

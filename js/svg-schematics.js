@@ -1,4 +1,4 @@
-import { getButtonIcon } from './controller-profiles.js';
+import { getButtonIcon } from './controller-profiles.js?v=4';
 
 /**
  * Generador de esquemas SVG interactivos de alta precisión para cada tipo de control.
