@@ -277,10 +277,10 @@ export function getButtonIcon(profileId, btnIndex) {
   if (profileId === 'switch-pro' || profileId === 'wiiu-pro') {
     const nintendoMap = {
       ...sharedShoulders,
-      0: 'assets/icons/Nintendo/nintendo-positional prompt B.svg',
-      1: 'assets/icons/Nintendo/nintendo-positional prompt A.svg',
-      2: 'assets/icons/Nintendo/nintendo-positional prompt Y.svg',
-      3: 'assets/icons/Nintendo/nintendo-positional prompt X.svg',
+      0: 'assets/icons/Shared/shared-B.svg',
+      1: 'assets/icons/Shared/shared-A.svg',
+      2: 'assets/icons/Shared/shared-Y.svg',
+      3: 'assets/icons/Shared/shared-X.svg',
       4: 'assets/icons/Nintendo/nintendo-L.svg',
       5: 'assets/icons/Nintendo/nintendo-R.svg',
       6: 'assets/icons/Nintendo/nintendo-ZL.svg',
