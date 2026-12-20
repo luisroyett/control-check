@@ -416,6 +416,23 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Pestañas móviles (Adaptabilidad móvil estilo coss ui)
+const mobileTabs = document.querySelectorAll('.mobile-tab');
+const mobilePanels = document.querySelectorAll('.mobile-panel');
+mobileTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.mobileTab;
+    mobileTabs.forEach((t) => {
+      const isMatch = t === tab;
+      t.classList.toggle('active', isMatch);
+      t.setAttribute('aria-selected', String(isMatch));
+    });
+    mobilePanels.forEach((panel) => {
+      panel.classList.toggle('active', panel.dataset.mobilePanel === target);
+    });
+  });
+});
+
 // Inicialización
 renderSchematic('ps5');
 engine.start();

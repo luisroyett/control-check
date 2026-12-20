@@ -2,8 +2,9 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Verificador de Controles — PS3 / PS4 / PS5 / Xbox / Nintendo / PC</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <title>ControlCheck — Verificador de Controles (coss ui · Heurísticas de Nielsen)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -65,9 +66,16 @@
       </div>
     </section>
 
+    <!-- Navegación segmentada móvil (coss ui Tabs + Adaptabilidad móvil) -->
+    <nav class="mobile-tabs" role="tablist" aria-label="Vistas en móvil">
+      <button class="mobile-tab active" role="tab" aria-selected="true" data-mobile-tab="stage">Control</button>
+      <button class="mobile-tab" role="tab" aria-selected="false" data-mobile-tab="telemetry">Joysticks</button>
+      <button class="mobile-tab" role="tab" aria-selected="false" data-mobile-tab="matrix">Matriz y Logs</button>
+    </nav>
+
     <!-- Grid principal: Esquema visual + Telemetría -->
     <section class="main-grid">
-      <div class="card stage-card">
+      <div class="card stage-card mobile-panel active" data-mobile-panel="stage">
         <div id="svg-stage" class="svg-stage"></div>
 
         <!-- Estado vacío amigable (Heurística #5 y #9: Prevención y recuperación de errores) -->
@@ -88,7 +96,7 @@
         </div>
       </div>
 
-      <aside class="telemetry-column">
+      <aside class="telemetry-column mobile-panel" data-mobile-panel="telemetry">
         <!-- Joystick Izquierdo -->
         <div class="card stick-card">
           <div class="card-header">
@@ -165,7 +173,7 @@
     </section>
 
     <!-- Sección inferior: Matriz adaptable para controles genéricos / no listados + Historial -->
-    <section class="bottom-grid">
+    <section class="bottom-grid mobile-panel" data-mobile-panel="matrix">
       <div class="card">
         <div class="card-header">
           <h3>Matriz Completa de Botones y Ejes (Soporte Universal)</h3>
