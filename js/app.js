@@ -12,6 +12,7 @@ const els = {
   simToggleBtn: document.getElementById('sim-toggle-btn'),
   vibrateBtn: document.getElementById('vibrate-btn'),
   popupTestBtn: document.getElementById('popup-test-btn'),
+  downloadAppBtn: document.getElementById('download-app-btn'),
   clearBtn: document.getElementById('clear-btn'),
   helpBtn: document.getElementById('help-btn'),
   helpModal: document.getElementById('help-modal'),
@@ -453,17 +454,20 @@ mobileTabs.forEach((tab) => {
 });
 
 // Integración de ventana emergente en App de Escritorio Windows
-if (window.desktopAPI?.isDesktop && els.popupTestBtn) {
-  els.popupTestBtn.hidden = false;
-  els.popupTestBtn.addEventListener('click', () => {
-    const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
-    window.desktopAPI.testPopup({
-      name: profile.name,
-      detectedLabel: `${profile.shortName} · Conexión activa en tiempo real`,
-      slot: engine.activeSlot + 1,
-      profileId: profile.id,
+if (window.desktopAPI?.isDesktop) {
+  if (els.downloadAppBtn) els.downloadAppBtn.hidden = true;
+  if (els.popupTestBtn) {
+    els.popupTestBtn.hidden = false;
+    els.popupTestBtn.addEventListener('click', () => {
+      const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
+      window.desktopAPI.testPopup({
+        name: profile.name,
+        detectedLabel: `${profile.shortName} · Conexión activa en tiempo real`,
+        slot: engine.activeSlot + 1,
+        profileId: profile.id,
+      });
     });
-  });
+  }
 }
 
 // Inicialización
