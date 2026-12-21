@@ -1,6 +1,7 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=4';
-import { buildControllerSVG } from './svg-schematics.js?v=4';
-import { GamepadEngine } from './gamepad-engine.js?v=4';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=7';
+import { buildControllerSVG } from './svg-schematics.js?v=7';
+import { GamepadEngine } from './gamepad-engine.js?v=7';
+import { SoundEngine } from './sound-engine.js?v=7';
 
 const els = {
   statusPill: document.getElementById('status-pill'),
@@ -10,6 +11,7 @@ const els = {
   profileSelect: document.getElementById('profile-select'),
   detectedChip: document.getElementById('detected-chip'),
   simToggleBtn: document.getElementById('sim-toggle-btn'),
+  soundToggleBtn: document.getElementById('sound-toggle-btn'),
   vibrateBtn: document.getElementById('vibrate-btn'),
   popupTestBtn: document.getElementById('popup-test-btn'),
   downloadAppBtn: document.getElementById('download-app-btn'),
@@ -47,6 +49,15 @@ let deadzone = 0.08;
 let lastRawButtonCount = 0;
 let lastRawAxisCount = 0;
 let eventCount = 0;
+
+const soundEngine = new SoundEngine();
+
+function syncSoundButton() {
+  if (!els.soundToggleBtn) return;
+  els.soundToggleBtn.classList.toggle('active', soundEngine.enabled);
+  els.soundToggleBtn.setAttribute('aria-pressed', String(soundEngine.enabled));
+  els.soundToggleBtn.textContent = soundEngine.enabled ? '🔊 Sonido' : '🔇 Silencio';
+}
 
 function showToast(msg) {
   els.toast.textContent = msg;
@@ -268,6 +279,7 @@ function updateVisuals(snapshot) {
 }
 
 function logButtonEvent(btnIndex, value, snapshot) {
+  soundEngine.playButtonPress(btnIndex);
   const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
   const info = profile.buttons[btnIndex];
   const label = info ? `${info.label} (${info.name})` : `Botón B${btnIndex}`;
@@ -389,6 +401,16 @@ els.slotButtons.forEach((btn) => {
     lastRawAxisCount = 0;
   });
 });
+
+if (els.soundToggleBtn) {
+  syncSoundButton();
+  els.soundToggleBtn.addEventListener('click', () => {
+    const enabled = soundEngine.toggle();
+    syncSoundButton();
+    if (enabled) soundEngine.playButtonPress(0);
+    showToast(enabled ? 'Sonido de botones activado' : 'Sonido silenciado');
+  });
+}
 
 els.simToggleBtn.addEventListener('click', () => {
   engine.setSimulationMode(!engine.simulationMode);
