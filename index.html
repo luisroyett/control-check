@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
   <title>ControlRoyett — Verificador de Controles (coss ui · Heurísticas de Nielsen)</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="topbar">
@@ -36,6 +36,18 @@
   </header>
 
   <main class="workspace">
+    <!-- Aviso de nueva actualización (Web y App de Escritorio) -->
+    <div id="update-banner" class="update-banner" hidden role="status" aria-live="polite">
+      <div class="update-banner-info">
+        <span class="update-badge">Nueva Actualización</span>
+        <span id="update-banner-text">Hay una nueva versión disponible de ControlRoyett.</span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="update-action-btn" class="btn btn-primary">Actualizar ahora</button>
+        <button id="update-dismiss-btn" class="icon-btn" aria-label="Cerrar aviso">✕</button>
+      </div>
+    </div>
+
     <!-- Barra de control y libertad del usuario (Heurísticas #3, #4, #7) -->
     <section class="toolbar" aria-label="Controles de sesión">
       <div class="slot-group" role="group" aria-label="Ranuras de control">
@@ -241,6 +253,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

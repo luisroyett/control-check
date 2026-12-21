@@ -1,7 +1,10 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=7';
-import { buildControllerSVG } from './svg-schematics.js?v=7';
-import { GamepadEngine } from './gamepad-engine.js?v=7';
-import { SoundEngine } from './sound-engine.js?v=7';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=8';
+import { buildControllerSVG } from './svg-schematics.js?v=8';
+import { GamepadEngine } from './gamepad-engine.js?v=8';
+import { SoundEngine } from './sound-engine.js?v=8';
+
+const APP_VERSION = '1.0.0';
+const APP_BUILD = 8;
 
 const els = {
   statusPill: document.getElementById('status-pill'),
@@ -41,6 +44,10 @@ const els = {
   rawAxesList: document.getElementById('raw-axes-list'),
   eventLog: document.getElementById('event-log'),
   toast: document.getElementById('toast'),
+  updateBanner: document.getElementById('update-banner'),
+  updateBannerText: document.getElementById('update-banner-text'),
+  updateActionBtn: document.getElementById('update-action-btn'),
+  updateDismissBtn: document.getElementById('update-dismiss-btn'),
 };
 
 let currentProfileId = 'ps5';
@@ -490,6 +497,57 @@ if (window.desktopAPI?.isDesktop) {
       });
     });
   }
+}
+
+// Sistema de aviso de nueva actualización (Web y App de Escritorio)
+function showUpdateBanner({ text, actionLabel, onAction }) {
+  if (!els.updateBanner) return;
+  els.updateBannerText.textContent = text;
+  els.updateActionBtn.textContent = actionLabel;
+  els.updateActionBtn.onclick = onAction;
+  els.updateBanner.hidden = false;
+}
+
+if (els.updateDismissBtn && els.updateBanner) {
+  els.updateDismissBtn.addEventListener('click', () => {
+    els.updateBanner.hidden = true;
+  });
+}
+
+async function checkWebUpdates() {
+  if (window.desktopAPI?.isDesktop) return;
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const remote = await res.json();
+    const isNewBuild = Number(remote.build) > APP_BUILD || (remote.version && remote.version !== APP_VERSION);
+    if (isNewBuild) {
+      showUpdateBanner({
+        text: `Nueva versión v${remote.version} disponible: ${remote.notes || 'Mejoras y correcciones listas.'}`,
+        actionLabel: 'Actualizar ahora',
+        onAction: () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('v', String(remote.build || Date.now()));
+          window.location.replace(url.toString());
+        },
+      });
+    }
+  } catch {
+    // Ignorar errores de red temporales
+  }
+}
+
+if (window.desktopAPI?.isDesktop) {
+  window.desktopAPI.onUpdateAvailable((info) => {
+    showUpdateBanner({
+      text: `Nueva actualización v${info.version} disponible para Windows (tienes v${info.currentVersion}).`,
+      actionLabel: 'Descargar v' + info.version,
+      onAction: () => window.desktopAPI.openExternal(info.downloadUrl),
+    });
+  });
+} else {
+  checkWebUpdates();
+  setInterval(checkWebUpdates, 3 * 60 * 1000);
 }
 
 // Inicialización

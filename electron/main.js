@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, shell } = require('electron');
+const https = require('https');
 const path = require('path');
 
 let mainWindow = null;
@@ -6,6 +7,72 @@ let popupWindow = null;
 let tray = null;
 let popupTimer = null;
 let isQuitting = false;
+let lastNotifiedVersion = null;
+
+function compareSemver(a = '0.0.0', b = '0.0.0') {
+  const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
+function checkGitHubRelease() {
+  const req = https.get(
+    'https://api.github.com/repos/luisroyett/control-check/releases/latest',
+    {
+      headers: {
+        'User-Agent': 'ControlRoyett-Desktop',
+        Accept: 'application/vnd.github+json',
+      },
+      timeout: 8000,
+    },
+    (res) => {
+      if (res.statusCode !== 200) {
+        res.resume();
+        return;
+      }
+      let raw = '';
+      res.on('data', (chunk) => { raw += chunk; });
+      res.on('end', () => {
+        try {
+          const data = JSON.parse(raw);
+          const latestTag = (data.tag_name || '').replace(/^v/i, '');
+          const currentVer = app.getVersion();
+          if (latestTag && compareSemver(latestTag, currentVer) > 0) {
+            const exeAsset = (data.assets || []).find((a) => a.name.endsWith('.exe'));
+            const downloadUrl = exeAsset?.browser_download_url || data.html_url || 'https://github.com/luisroyett/control-check/releases/latest';
+            const payload = {
+              version: latestTag,
+              currentVersion: currentVer,
+              notes: data.name || `Nueva versión ${latestTag} disponible`,
+              downloadUrl,
+            };
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('update-available', payload);
+            }
+            if (lastNotifiedVersion !== latestTag) {
+              lastNotifiedVersion = latestTag;
+              showFloatingPopup({
+                type: 'update',
+                version: latestTag,
+                name: `ControlRoyett v${latestTag} disponible`,
+                detectedLabel: 'Haz clic para descargar la nueva actualización',
+                profileId: 'generic',
+              });
+            }
+          }
+        } catch {
+          // Ignorar errores de parseo en red
+        }
+      });
+    }
+  );
+  req.on('error', () => {});
+  req.end();
+}
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -42,6 +109,9 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, '..', 'index.html'));
+  mainWindow.webContents.once('did-finish-load', () => {
+    checkGitHubRelease();
+  });
 
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
@@ -187,6 +257,18 @@ app.whenReady().then(() => {
       popupWindow.hide();
     }
   });
+
+  ipcMain.on('open-external', (_event, url) => {
+    if (typeof url === 'string' && url.startsWith('https://')) {
+      shell.openExternal(url);
+    }
+  });
+
+  ipcMain.on('check-for-updates', () => {
+    checkGitHubRelease();
+  });
+
+  setInterval(checkGitHubRelease, 15 * 60 * 1000);
 });
 
 app.on('second-instance', () => {

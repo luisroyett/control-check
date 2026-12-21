@@ -185,12 +185,17 @@
 
     window.desktopAPI?.onPopupData((data) => {
       const isDisconnected = data.type === 'disconnected';
+      const isUpdate = data.type === 'update';
       document.getElementById('dot').classList.toggle('disconnected', isDisconnected);
       const statusEl = document.getElementById('status-label');
       statusEl.classList.toggle('disconnected', isDisconnected);
-      statusEl.textContent = isDisconnected ? 'Control Desconectado' : 'Control Conectado';
+      statusEl.textContent = isUpdate
+        ? 'Nueva Actualización'
+        : isDisconnected
+          ? 'Control Desconectado'
+          : 'Control Conectado';
 
-      document.getElementById('slot-tag').textContent = `P${data.slot || 1}`;
+      document.getElementById('slot-tag').textContent = isUpdate ? `v${data.version || 'Nueva'}` : `P${data.slot || 1}`;
       document.getElementById('ctrl-name').textContent = data.name || 'Control Detectado';
       document.getElementById('ctrl-sub').textContent = data.detectedLabel || data.rawId || 'Listo para verificar';
       document.getElementById('ctrl-icon').src = iconByProfile[data.profileId] || iconByProfile.generic;
