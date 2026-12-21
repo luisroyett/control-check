@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   toggleOverlay: () => ipcRenderer.send('toggle-overlay'),
   setOverlayVisible: (visible) => ipcRenderer.send('set-overlay-visible', Boolean(visible)),
   setKeyInjection: (enabled) => ipcRenderer.send('set-key-injection', Boolean(enabled)),
+  sendInputSync: (payload) => ipcRenderer.send('input-sync', payload),
   sendMappingState: (payload) => ipcRenderer.send('mapping-state-update', payload),
   onOverlayData: (callback) => {
     ipcRenderer.on('overlay-data', (_event, data) => callback(data));

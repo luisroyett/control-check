@@ -1,56 +1,32 @@
 const { spawn } = require('child_process');
+const path = require('path');
 
 /**
- * Inyector de teclado y mouse de Windows usando PowerShell persistente + user32.dll.
- * Soporta teclas (keybd_event), clicks (mouse_event) y movimiento de cámara/cursor.
+ * Inyector nativo de ultra-baja latencia (<1 ms) usando win-input-helper.exe (Win32 SendInput + ScanCodes).
  */
 class WindowsInputInjector {
   constructor() {
     this.proc = null;
     this.enabled = false;
-    this.heldVks = new Set();
-    this.heldMouse = new Set();
+    this.lastStateKey = '-|-';
+  }
+
+  _getHelperPath() {
+    const baseDir = __dirname.includes('app.asar')
+      ? __dirname.replace('app.asar', 'app.asar.unpacked')
+      : __dirname;
+    return path.join(baseDir, 'win-input-helper.exe');
   }
 
   _ensureProcess() {
     if (this.proc && !this.proc.killed) return;
-    const initScript = `
-Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-public static class WinInput {
-  [DllImport("user32.dll")]
-  public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-  [DllImport("user32.dll")]
-  public static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
-}
-"@
-while ($line = [Console]::In.ReadLine()) {
-  $p = $line.Split(' ')
-  if ($p[0] -eq 'D' -and $p.Length -eq 2) { [WinInput]::keybd_event([byte][int]$p[1], 0, 0, [UIntPtr]::Zero) }
-  elseif ($p[0] -eq 'U' -and $p.Length -eq 2) { [WinInput]::keybd_event([byte][int]$p[1], 0, 2, [UIntPtr]::Zero) }
-  elseif ($p[0] -eq 'MD' -and $p.Length -eq 2) {
-    $f = switch ($p[1]) { 'left' { 2 } 'right' { 8 } 'middle' { 32 } default { 0 } }
-    if ($f -gt 0) { [WinInput]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero) }
-  }
-  elseif ($p[0] -eq 'MU' -and $p.Length -eq 2) {
-    $f = switch ($p[1]) { 'left' { 4 } 'right' { 16 } 'middle' { 64 } default { 0 } }
-    if ($f -gt 0) { [WinInput]::mouse_event($f, 0, 0, 0, [UIntPtr]::Zero) }
-  }
-  elseif ($p[0] -eq 'MM' -and $p.Length -eq 3) {
-    [WinInput]::mouse_event(1, [int]$p[1], [int]$p[2], 0, [UIntPtr]::Zero)
-  }
-}
-`;
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', '-'], {
+    this.proc = spawn(this._getHelperPath(), [], {
       stdio: ['pipe', 'ignore', 'ignore'],
       windowsHide: true,
     });
-    this.proc.stdin.write(initScript + '\n');
     this.proc.on('exit', () => {
       this.proc = null;
-      this.heldVks.clear();
-      this.heldMouse.clear();
+      this.lastStateKey = '-|-';
     });
   }
 
@@ -68,46 +44,25 @@ while ($line = [Console]::In.ReadLine()) {
     this._ensureProcess();
     if (!this.proc || !this.proc.stdin.writable) return;
 
-    const nextVks = new Set(activeVks.filter((v) => Number.isInteger(v) && v > 0));
-    for (const vk of this.heldVks) {
-      if (!nextVks.has(vk)) {
-        this.proc.stdin.write(`U ${vk}\n`);
-        this.heldVks.delete(vk);
-      }
-    }
-    for (const vk of nextVks) {
-      if (!this.heldVks.has(vk)) {
-        this.proc.stdin.write(`D ${vk}\n`);
-        this.heldVks.add(vk);
-      }
+    const vksStr = activeVks.length ? activeVks.join(',') : '-';
+    const mouseStr = activeMouse.length ? activeMouse.join(',') : '-';
+    const dx = mouseDelta ? Math.round(mouseDelta.dx) : 0;
+    const dy = mouseDelta ? Math.round(mouseDelta.dy) : 0;
+    const stateKey = `${vksStr}|${mouseStr}`;
+
+    if (stateKey === this.lastStateKey && dx === 0 && dy === 0) {
+      return;
     }
 
-    const nextMouse = new Set(activeMouse);
-    for (const m of this.heldMouse) {
-      if (!nextMouse.has(m)) {
-        this.proc.stdin.write(`MU ${m}\n`);
-        this.heldMouse.delete(m);
-      }
-    }
-    for (const m of nextMouse) {
-      if (!this.heldMouse.has(m)) {
-        this.proc.stdin.write(`MD ${m}\n`);
-        this.heldMouse.add(m);
-      }
-    }
-
-    if (mouseDelta && (mouseDelta.dx !== 0 || mouseDelta.dy !== 0)) {
-      this.proc.stdin.write(`MM ${Math.round(mouseDelta.dx)} ${Math.round(mouseDelta.dy)}\n`);
-    }
+    this.lastStateKey = stateKey;
+    this.proc.stdin.write(`S ${vksStr} ${mouseStr} ${dx} ${dy}\n`);
   }
 
   releaseAll() {
-    if (this.proc && this.proc.stdin.writable) {
-      for (const vk of this.heldVks) this.proc.stdin.write(`U ${vk}\n`);
-      for (const m of this.heldMouse) this.proc.stdin.write(`MU ${m}\n`);
+    if (this.proc && this.proc.stdin.writable && this.lastStateKey !== '-|-') {
+      this.proc.stdin.write('S - - 0 0\n');
     }
-    this.heldVks.clear();
-    this.heldMouse.clear();
+    this.lastStateKey = '-|-';
   }
 
   dispose() {

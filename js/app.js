@@ -1,11 +1,11 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=11';
-import { buildControllerSVG } from './svg-schematics.js?v=11';
-import { GamepadEngine } from './gamepad-engine.js?v=11';
-import { SoundEngine } from './sound-engine.js?v=11';
-import { MAPPING_PRESETS, loadMappingConfig, saveMappingConfig, resolveKeyCode, getKeyLabel, getKeyAction, getKeyVk } from './mapping-profiles.js?v=11';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=12';
+import { buildControllerSVG } from './svg-schematics.js?v=12';
+import { GamepadEngine } from './gamepad-engine.js?v=12';
+import { SoundEngine } from './sound-engine.js?v=12';
+import { MAPPING_PRESETS, loadMappingConfig, saveMappingConfig, resolveKeyCode, getKeyLabel, getKeyAction, getKeyVk } from './mapping-profiles.js?v=12';
 
-const APP_VERSION = '1.1.0';
-const APP_BUILD = 11;
+const APP_VERSION = '1.1.1';
+const APP_BUILD = 12;
 
 const els = {
   statusPill: document.getElementById('status-pill'),
@@ -72,6 +72,8 @@ let mappingConfig = loadMappingConfig();
 let listeningBtnIndex = null;
 let overlayActive = false;
 let injectKeysActive = false;
+let lastOverlayKey = '';
+let lastInputKey = '';
 
 function syncSoundButton() {
   if (!els.soundToggleBtn) return;
@@ -299,21 +301,16 @@ function updateVisuals(snapshot) {
     }
   });
 
-  // Actualizar celdas de mapeo y enviar estado al Overlay / Inyector de teclas (Escritorio)
+  // Actualizar celdas de mapeo y enviar estado al Overlay (solo cuando cambia)
   renderMappingActiveStates(buttons);
-  if (window.desktopAPI?.isDesktop && (overlayActive || injectKeysActive)) {
-    const activeVks = [];
-    const activeMouse = [];
+  if (window.desktopAPI?.isDesktop && overlayActive) {
     const items = [];
+    const activeBits = [];
     const mapBtns = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
     mapBtns.forEach((idx) => {
       const code = mappingConfig.buttons[idx];
       const isPressed = Boolean(buttons[idx] && (buttons[idx].pressed || buttons[idx].value > 0.1));
-      if (isPressed && code) {
-        const action = getKeyAction(code);
-        if (action?.vk) activeVks.push(action.vk);
-        if (action?.mouse) activeMouse.push(action.mouse);
-      }
+      if (isPressed) activeBits.push(idx);
       if (code) {
         items.push({
           btnLabel: profile.buttons[idx]?.label || `B${idx}`,
@@ -322,42 +319,17 @@ function updateVisuals(snapshot) {
         });
       }
     });
-
-    // Stick Izquierdo -> WASD o Flechas
-    if (mappingConfig.stickMode !== 'none') {
-      const isArrows = mappingConfig.stickMode === 'arrows';
-      const upCode = isArrows ? 'ArrowUp' : 'KeyW';
-      const downCode = isArrows ? 'ArrowDown' : 'KeyS';
-      const leftCode = isArrows ? 'ArrowLeft' : 'KeyA';
-      const rightCode = isArrows ? 'ArrowRight' : 'KeyD';
-      const thr = Math.max(0.25, deadzone);
-      if (ly < -thr) activeVks.push(getKeyVk(upCode));
-      if (ly > thr) activeVks.push(getKeyVk(downCode));
-      if (lx < -thr) activeVks.push(getKeyVk(leftCode));
-      if (lx > thr) activeVks.push(getKeyVk(rightCode));
-    }
-
-    // Stick Derecho -> Mouse / Cámara
-    let mouseDelta = null;
-    if (mappingConfig.rightStickMode === 'mouse') {
-      const thr = Math.max(0.12, deadzone);
-      const dx = Math.abs(rx) > thr ? Math.round(rx * 16) : 0;
-      const dy = Math.abs(ry) > thr ? Math.round(ry * 16) : 0;
-      if (dx !== 0 || dy !== 0) {
-        mouseDelta = { dx, dy };
-      }
-    }
-
     const presetName = MAPPING_PRESETS[mappingConfig.presetId]?.name || 'Personalizado';
-    window.desktopAPI.sendMappingState({
-      controllerName: profile.shortName,
-      presetName,
-      injectKeys: injectKeysActive,
-      items,
-      activeVks,
-      activeMouse,
-      mouseDelta,
-    });
+    const nextOverlayKey = `${profile.id}|${mappingConfig.presetId}|${injectKeysActive}|${activeBits.join(',')}`;
+    if (nextOverlayKey !== lastOverlayKey) {
+      lastOverlayKey = nextOverlayKey;
+      window.desktopAPI.sendMappingState({
+        controllerName: profile.shortName,
+        presetName,
+        injectKeys: injectKeysActive,
+        items,
+      });
+    }
   }
 }
 
@@ -772,12 +744,66 @@ if (els.toggleInjectBtn) {
       return;
     }
     injectKeysActive = !injectKeysActive;
+    lastInputKey = '';
+    lastOverlayKey = '';
     window.desktopAPI.setKeyInjection(injectKeysActive);
     els.toggleInjectBtn.classList.toggle('active', injectKeysActive);
     els.toggleInjectBtn.setAttribute('aria-pressed', String(injectKeysActive));
     els.toggleInjectBtn.textContent = injectKeysActive ? '⌨ Teclas al Juego: ON' : '⌨ Teclas al Juego: OFF';
-    showToast(injectKeysActive ? 'Envío de teclas al juego activado' : 'Envío de teclas desactivado');
+    showToast(injectKeysActive ? 'Envío de teclas (125 Hz Win32) activado' : 'Envío de teclas desactivado');
   });
+}
+
+// Bucle dedicado de alta frecuencia (125 Hz / 8 ms) independiente del renderizado DOM
+if (window.desktopAPI?.isDesktop && window.desktopAPI?.sendInputSync) {
+  const MAP_BTN_INDICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+  setInterval(() => {
+    if (!injectKeysActive) return;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads[engine.activeSlot];
+    if (!gp) return;
+
+    const activeVks = [];
+    const activeMouse = [];
+    for (let k = 0; k < MAP_BTN_INDICES.length; k++) {
+      const idx = MAP_BTN_INDICES[k];
+      const b = gp.buttons[idx];
+      if (!b || (!b.pressed && b.value <= 0.1)) continue;
+      const code = mappingConfig.buttons[idx];
+      if (!code) continue;
+      const action = getKeyAction(code);
+      if (action?.vk) activeVks.push(action.vk);
+      if (action?.mouse) activeMouse.push(action.mouse);
+    }
+
+    const lx = gp.axes[0] ?? 0;
+    const ly = gp.axes[1] ?? 0;
+    const rx = gp.axes[2] ?? 0;
+    const ry = gp.axes[3] ?? 0;
+
+    if (mappingConfig.stickMode !== 'none') {
+      const isArrows = mappingConfig.stickMode === 'arrows';
+      const thr = Math.max(0.22, deadzone);
+      if (ly < -thr) activeVks.push(getKeyVk(isArrows ? 'ArrowUp' : 'KeyW'));
+      if (ly > thr) activeVks.push(getKeyVk(isArrows ? 'ArrowDown' : 'KeyS'));
+      if (lx < -thr) activeVks.push(getKeyVk(isArrows ? 'ArrowLeft' : 'KeyA'));
+      if (lx > thr) activeVks.push(getKeyVk(isArrows ? 'ArrowRight' : 'KeyD'));
+    }
+
+    let mouseDelta = null;
+    if (mappingConfig.rightStickMode === 'mouse') {
+      const thr = Math.max(0.12, deadzone);
+      const dx = Math.abs(rx) > thr ? Math.round(rx * 14) : 0;
+      const dy = Math.abs(ry) > thr ? Math.round(ry * 14) : 0;
+      if (dx !== 0 || dy !== 0) mouseDelta = { dx, dy };
+    }
+
+    const inputKey = `${activeVks.join(',')}|${activeMouse.join(',')}`;
+    if (inputKey !== lastInputKey || mouseDelta !== null) {
+      lastInputKey = inputKey;
+      window.desktopAPI.sendInputSync({ activeVks, activeMouse, mouseDelta });
+    }
+  }, 8);
 }
 
 if (window.desktopAPI?.onOverlayVisibilityChanged) {

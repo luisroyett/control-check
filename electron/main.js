@@ -456,16 +456,15 @@ app.whenReady().then(() => {
     inputInjector.setEnabled(enabled);
   });
 
+  ipcMain.on('input-sync', (_event, payload) => {
+    if (payload) {
+      inputInjector.syncState(payload);
+    }
+  });
+
   ipcMain.on('mapping-state-update', (_event, payload) => {
     if (overlayVisible && overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.webContents.send('overlay-data', payload);
-    }
-    if (payload) {
-      inputInjector.syncState({
-        activeVks: payload.activeVks || [],
-        activeMouse: payload.activeMouse || [],
-        mouseDelta: payload.mouseDelta || null,
-      });
     }
   });
 
