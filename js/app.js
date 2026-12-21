@@ -1,10 +1,10 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=8';
-import { buildControllerSVG } from './svg-schematics.js?v=8';
-import { GamepadEngine } from './gamepad-engine.js?v=8';
-import { SoundEngine } from './sound-engine.js?v=8';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=9';
+import { buildControllerSVG } from './svg-schematics.js?v=9';
+import { GamepadEngine } from './gamepad-engine.js?v=9';
+import { SoundEngine } from './sound-engine.js?v=9';
 
 const APP_VERSION = '1.0.0';
-const APP_BUILD = 8;
+const APP_BUILD = 9;
 
 const els = {
   statusPill: document.getElementById('status-pill'),

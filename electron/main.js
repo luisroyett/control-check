@@ -80,15 +80,8 @@ if (!gotLock) {
 }
 
 function createTrayIcon() {
-  // Icono 16x16 PNG minimalista embebido (círculo cian/azul) para la bandeja de Windows
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-    <rect width="32" height="32" rx="8" fill="#09090b"/>
-    <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="none" stroke="#38bdf8" stroke-width="2"/>
-    <circle cx="11" cy="16" r="3" fill="#fafafa"/>
-    <circle cx="21" cy="14" r="2" fill="#22c55e"/>
-    <circle cx="21" cy="19" r="2" fill="#38bdf8"/>
-  </svg>`;
-  return nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+  const iconPath = path.join(__dirname, '..', 'assets', 'logo.png');
+  return nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32, quality: 'best' });
 }
 
 function createMainWindow() {
@@ -98,6 +91,7 @@ function createMainWindow() {
     minWidth: 380,
     minHeight: 620,
     title: 'ControlRoyett — Verificador de Controles',
+    icon: path.join(__dirname, '..', 'assets', 'logo.png'),
     backgroundColor: '#09090b',
     autoHideMenuBar: true,
     webPreferences: {
