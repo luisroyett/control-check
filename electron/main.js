@@ -1,13 +1,17 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, shell, globalShortcut } = require('electron');
 const https = require('https');
 const path = require('path');
+const { WindowsInputInjector } = require('./input-injector');
 
 let mainWindow = null;
 let popupWindow = null;
+let overlayWindow = null;
 let tray = null;
 let popupTimer = null;
 let isQuitting = false;
+let overlayVisible = false;
 let lastNotifiedVersion = null;
+const inputInjector = new WindowsInputInjector();
 
 function compareSemver(a = '0.0.0', b = '0.0.0') {
   const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -171,6 +175,52 @@ function showFloatingPopup(payload) {
   }, 4600);
 }
 
+function ensureOverlayWindow() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
+
+  const { width } = screen.getPrimaryDisplay().workAreaSize;
+  const ovWidth = 340;
+  const ovHeight = 270;
+
+  overlayWindow = new BrowserWindow({
+    width: ovWidth,
+    height: ovHeight,
+    x: Math.max(12, width - ovWidth - 16),
+    y: 16,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  overlayWindow.setIgnoreMouseEvents(true, { forward: true });
+  overlayWindow.loadFile(path.join(__dirname, 'overlay.html'));
+  return overlayWindow;
+}
+
+function setOverlayVisibility(visible) {
+  overlayVisible = Boolean(visible);
+  const win = ensureOverlayWindow();
+  if (overlayVisible) {
+    win.showInactive();
+  } else if (!win.isDestroyed()) {
+    win.hide();
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('overlay-visibility-changed', overlayVisible);
+  }
+}
+
 function createTray() {
   tray = new Tray(createTrayIcon());
   tray.setToolTip('ControlRoyett — Monitoreo de controles activo');
@@ -182,6 +232,12 @@ function createTray() {
           mainWindow.show();
           mainWindow.focus();
         }
+      },
+    },
+    {
+      label: 'Mostrar / Ocultar Mapeo (Ctrl+Shift+M)',
+      click: () => {
+        setOverlayVisibility(!overlayVisible);
       },
     },
     {
@@ -262,6 +318,31 @@ app.whenReady().then(() => {
     checkGitHubRelease();
   });
 
+  ipcMain.on('toggle-overlay', () => {
+    setOverlayVisibility(!overlayVisible);
+  });
+
+  ipcMain.on('set-overlay-visible', (_event, visible) => {
+    setOverlayVisibility(visible);
+  });
+
+  ipcMain.on('set-key-injection', (_event, enabled) => {
+    inputInjector.setEnabled(enabled);
+  });
+
+  ipcMain.on('mapping-state-update', (_event, payload) => {
+    if (overlayVisible && overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.webContents.send('overlay-data', payload);
+    }
+    if (payload && Array.isArray(payload.activeVks)) {
+      inputInjector.syncPressedVks(payload.activeVks);
+    }
+  });
+
+  globalShortcut.register('CommandOrControl+Shift+M', () => {
+    setOverlayVisibility(!overlayVisible);
+  });
+
   setInterval(checkGitHubRelease, 15 * 60 * 1000);
 });
 
@@ -275,4 +356,6 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  globalShortcut.unregisterAll();
+  inputInjector.dispose();
 });

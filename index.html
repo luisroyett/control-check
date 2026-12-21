@@ -7,7 +7,7 @@
   <title>ControlRoyett — Verificador de Controles (coss ui · Heurísticas de Nielsen)</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.png" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <header class="topbar">
@@ -101,6 +101,7 @@
       <button class="mobile-tab active" role="tab" aria-selected="true" data-mobile-tab="stage">Control</button>
       <button class="mobile-tab" role="tab" aria-selected="false" data-mobile-tab="telemetry">Joysticks</button>
       <button class="mobile-tab" role="tab" aria-selected="false" data-mobile-tab="matrix">Matriz y Logs</button>
+      <button class="mobile-tab" role="tab" aria-selected="false" data-mobile-tab="mapping">Mapeo PC</button>
     </nav>
 
     <!-- Grid principal: Esquema visual + Telemetría -->
@@ -230,6 +231,51 @@
         </ul>
       </div>
     </section>
+
+    <!-- Sección de Mapeo a Teclado PC y Overlay en Segundo Plano -->
+    <section class="card mapping-card mobile-panel" data-mobile-panel="mapping">
+      <div class="card-header">
+        <div>
+          <h3>Mapeo para Juegos sin Soporte de Control</h3>
+          <span class="card-hint">Asigna teclas de PC a tu control y muéstralas sobre tus juegos en segundo plano (<code>Ctrl+Shift+M</code> para ocultar)</span>
+        </div>
+        <div class="actions-group">
+          <button id="toggle-overlay-btn" class="btn btn-secondary" aria-pressed="false" title="Mostrar u ocultar ventana flotante sobre juegos (Ctrl+Shift+M)">
+            👁 Mostrar Overlay
+          </button>
+          <button id="toggle-inject-btn" class="btn btn-secondary" aria-pressed="false" title="Enviar pulsaciones reales de teclado al juego activo (App Windows)">
+            ⌨ Teclas al Juego: OFF
+          </button>
+          <button id="toggle-mapping-panel-btn" class="btn btn-ghost" aria-expanded="true" title="Ocultar o mostrar la tabla de mapeo para que no estorbe">
+            Ocultar Mapeo
+          </button>
+        </div>
+      </div>
+
+      <div id="mapping-body" class="mapping-body">
+        <div class="mapping-toolbar">
+          <div class="profile-group">
+            <label for="mapping-preset-select" class="toolbar-label">Perfil de juego:</label>
+            <select id="mapping-preset-select" class="select-input">
+              <option value="fps-action">Acción / Shooter PC (WASD)</option>
+              <option value="platformer">Plataformas / Emulador (Flechas)</option>
+              <option value="racing">Carreras / Conducción</option>
+              <option value="custom">Personalizado</option>
+            </select>
+          </div>
+          <div class="profile-group">
+            <label for="stick-map-select" class="toolbar-label">Stick Izquierdo:</label>
+            <select id="stick-map-select" class="select-input">
+              <option value="wasd">W / A / S / D</option>
+              <option value="arrows">Flechas (↑ ↓ ← →)</option>
+              <option value="none">Desactivado</option>
+            </select>
+          </div>
+          <span class="card-hint">Haz clic en cualquier botón abajo y presiona una tecla para cambiarlo</span>
+        </div>
+        <div id="mapping-grid" class="mapping-grid"></div>
+      </div>
+    </section>
   </main>
 
   <!-- Modal de Ayuda y Heurísticas de Nielsen (Heurística #10) -->
@@ -257,6 +303,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -1,10 +1,11 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=9';
-import { buildControllerSVG } from './svg-schematics.js?v=9';
-import { GamepadEngine } from './gamepad-engine.js?v=9';
-import { SoundEngine } from './sound-engine.js?v=9';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=10';
+import { buildControllerSVG } from './svg-schematics.js?v=10';
+import { GamepadEngine } from './gamepad-engine.js?v=10';
+import { SoundEngine } from './sound-engine.js?v=10';
+import { MAPPING_PRESETS, loadMappingConfig, saveMappingConfig, resolveKeyCode, getKeyLabel, getKeyVk } from './mapping-profiles.js?v=10';
 
 const APP_VERSION = '1.0.0';
-const APP_BUILD = 9;
+const APP_BUILD = 10;
 
 const els = {
   statusPill: document.getElementById('status-pill'),
@@ -48,6 +49,14 @@ const els = {
   updateBannerText: document.getElementById('update-banner-text'),
   updateActionBtn: document.getElementById('update-action-btn'),
   updateDismissBtn: document.getElementById('update-dismiss-btn'),
+  // Mapping & Overlay
+  toggleOverlayBtn: document.getElementById('toggle-overlay-btn'),
+  toggleInjectBtn: document.getElementById('toggle-inject-btn'),
+  toggleMappingPanelBtn: document.getElementById('toggle-mapping-panel-btn'),
+  mappingBody: document.getElementById('mapping-body'),
+  mappingPresetSelect: document.getElementById('mapping-preset-select'),
+  stickMapSelect: document.getElementById('stick-map-select'),
+  mappingGrid: document.getElementById('mapping-grid'),
 };
 
 let currentProfileId = 'ps5';
@@ -58,6 +67,10 @@ let lastRawAxisCount = 0;
 let eventCount = 0;
 
 const soundEngine = new SoundEngine();
+let mappingConfig = loadMappingConfig();
+let listeningBtnIndex = null;
+let overlayActive = false;
+let injectKeysActive = false;
 
 function syncSoundButton() {
   if (!els.soundToggleBtn) return;
@@ -78,6 +91,7 @@ function renderSchematic(profileId) {
   currentProfileId = profile.id;
   els.svgStage.innerHTML = buildControllerSVG(profile);
   bindSimulationPointerEvents();
+  renderMappingGrid();
 }
 
 function bindSimulationPointerEvents() {
@@ -279,10 +293,55 @@ function updateVisuals(snapshot) {
       const pct = ((val + 1) / 2) * 100;
       fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
     }
-    if (label) {
-      label.textContent = val.toFixed(3);
+    label.textContent = val.toFixed(3);
     }
   });
+
+  // Actualizar celdas de mapeo y enviar estado al Overlay / Inyector de teclas (Escritorio)
+  renderMappingActiveStates(buttons);
+  if (window.desktopAPI?.isDesktop && (overlayActive || injectKeysActive)) {
+    const activeVks = [];
+    const items = [];
+    const mapBtns = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
+    mapBtns.forEach((idx) => {
+      const code = mappingConfig.buttons[idx];
+      const isPressed = Boolean(buttons[idx] && (buttons[idx].pressed || buttons[idx].value > 0.1));
+      if (isPressed && code) {
+        const vk = getKeyVk(code);
+        if (vk) activeVks.push(vk);
+      }
+      if (code) {
+        items.push({
+          btnLabel: profile.buttons[idx]?.label || `B${idx}`,
+          keyLabel: getKeyLabel(code),
+          active: isPressed,
+        });
+      }
+    });
+
+    // Stick Izquierdo -> WASD o Flechas
+    if (mappingConfig.stickMode !== 'none') {
+      const isArrows = mappingConfig.stickMode === 'arrows';
+      const upCode = isArrows ? 'ArrowUp' : 'KeyW';
+      const downCode = isArrows ? 'ArrowDown' : 'KeyS';
+      const leftCode = isArrows ? 'ArrowLeft' : 'KeyA';
+      const rightCode = isArrows ? 'ArrowRight' : 'KeyD';
+      const thr = Math.max(0.25, deadzone);
+      if (ly < -thr) activeVks.push(getKeyVk(upCode));
+      if (ly > thr) activeVks.push(getKeyVk(downCode));
+      if (lx < -thr) activeVks.push(getKeyVk(leftCode));
+      if (lx > thr) activeVks.push(getKeyVk(rightCode));
+    }
+
+    const presetName = MAPPING_PRESETS[mappingConfig.presetId]?.name || 'Personalizado';
+    window.desktopAPI.sendMappingState({
+      controllerName: profile.shortName,
+      presetName,
+      injectKeys: injectKeysActive,
+      items,
+      activeVks,
+    });
+  }
 }
 
 function logButtonEvent(btnIndex, value, snapshot) {
@@ -549,6 +608,146 @@ if (window.desktopAPI?.isDesktop) {
   checkWebUpdates();
   setInterval(checkWebUpdates, 3 * 60 * 1000);
 }
+
+// --- Interfaz de Mapeo de Controles y Overlay en Segundo Plano ---
+const MAPPABLE_BUTTONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+function renderMappingGrid() {
+  if (!els.mappingGrid) return;
+  const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
+  els.mappingGrid.innerHTML = MAPPABLE_BUTTONS.map((idx) => {
+    const info = profile.buttons[idx] || { label: `B${idx}`, name: `Botón ${idx}` };
+    const icon = getButtonIcon(profile.id, idx);
+    const keyCode = mappingConfig.buttons[idx];
+    const isListening = listeningBtnIndex === idx;
+    const keyText = isListening ? 'Presiona tecla...' : getKeyLabel(keyCode);
+    return `
+      <button type="button" class="map-cell ${isListening ? 'listening' : ''}" data-map-btn="${idx}" title="Clic para reasignar ${info.name}">
+        <span class="map-cell-left">
+          ${icon ? `<img src="${icon}" alt="" />` : ''}
+          <span>${info.label}</span>
+        </span>
+        <span class="map-key-badge">${keyText}</span>
+      </button>
+    `;
+  }).join('');
+
+  els.mappingGrid.querySelectorAll('[data-map-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      listeningBtnIndex = Number(btn.dataset.mapBtn);
+      renderMappingGrid();
+    });
+  });
+}
+
+function renderMappingActiveStates(buttons) {
+  if (!els.mappingGrid) return;
+  els.mappingGrid.querySelectorAll('[data-map-btn]').forEach((cell) => {
+    const idx = Number(cell.dataset.mapBtn);
+    const b = buttons[idx];
+    const active = Boolean(b && (b.pressed || b.value > 0.1));
+    cell.classList.toggle('active', active);
+  });
+}
+
+if (els.mappingPresetSelect && els.stickMapSelect) {
+  els.mappingPresetSelect.value = mappingConfig.presetId || 'custom';
+  els.stickMapSelect.value = mappingConfig.stickMode || 'wasd';
+
+  els.mappingPresetSelect.addEventListener('change', (e) => {
+    const preset = MAPPING_PRESETS[e.target.value];
+    if (preset) {
+      mappingConfig = {
+        presetId: preset.id,
+        stickMode: preset.stickMode,
+        buttons: { ...preset.buttons },
+      };
+      els.stickMapSelect.value = preset.stickMode;
+      saveMappingConfig(mappingConfig);
+      renderMappingGrid();
+      showToast(`Perfil aplicado: ${preset.name}`);
+    }
+  });
+
+  els.stickMapSelect.addEventListener('change', (e) => {
+    mappingConfig.stickMode = e.target.value;
+    saveMappingConfig(mappingConfig);
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (listeningBtnIndex === null) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.code === 'Escape') {
+    listeningBtnIndex = null;
+    renderMappingGrid();
+    return;
+  }
+  const resolved = resolveKeyCode(e.code, e.key);
+  if (resolved) {
+    mappingConfig.buttons[listeningBtnIndex] = resolved;
+    mappingConfig.presetId = 'custom';
+    if (els.mappingPresetSelect) els.mappingPresetSelect.value = 'custom';
+    saveMappingConfig(mappingConfig);
+    showToast(`Botón B${listeningBtnIndex} asignado a ${getKeyLabel(resolved)}`);
+  }
+  listeningBtnIndex = null;
+  renderMappingGrid();
+}, true);
+
+if (els.toggleMappingPanelBtn && els.mappingBody) {
+  const savedHidden = localStorage.getItem('controlroyett_hide_mapping') === 'true';
+  els.mappingBody.hidden = savedHidden;
+  els.toggleMappingPanelBtn.textContent = savedHidden ? 'Mostrar Mapeo' : 'Ocultar Mapeo';
+  els.toggleMappingPanelBtn.setAttribute('aria-expanded', String(!savedHidden));
+
+  els.toggleMappingPanelBtn.addEventListener('click', () => {
+    const nextHidden = !els.mappingBody.hidden;
+    els.mappingBody.hidden = nextHidden;
+    localStorage.setItem('controlroyett_hide_mapping', String(nextHidden));
+    els.toggleMappingPanelBtn.textContent = nextHidden ? 'Mostrar Mapeo' : 'Ocultar Mapeo';
+    els.toggleMappingPanelBtn.setAttribute('aria-expanded', String(!nextHidden));
+  });
+}
+
+if (els.toggleOverlayBtn) {
+  els.toggleOverlayBtn.addEventListener('click', () => {
+    if (!window.desktopAPI?.isDesktop) {
+      showToast('El Overlay sobre juegos funciona en la App de Escritorio (.exe)');
+      return;
+    }
+    window.desktopAPI.toggleOverlay();
+  });
+}
+
+if (els.toggleInjectBtn) {
+  els.toggleInjectBtn.addEventListener('click', () => {
+    if (!window.desktopAPI?.isDesktop) {
+      showToast('El envío real de teclas al juego funciona en la App de Escritorio (.exe)');
+      return;
+    }
+    injectKeysActive = !injectKeysActive;
+    window.desktopAPI.setKeyInjection(injectKeysActive);
+    els.toggleInjectBtn.classList.toggle('active', injectKeysActive);
+    els.toggleInjectBtn.setAttribute('aria-pressed', String(injectKeysActive));
+    els.toggleInjectBtn.textContent = injectKeysActive ? '⌨ Teclas al Juego: ON' : '⌨ Teclas al Juego: OFF';
+    showToast(injectKeysActive ? 'Envío de teclas al juego activado' : 'Envío de teclas desactivado');
+  });
+}
+
+if (window.desktopAPI?.onOverlayVisibilityChanged) {
+  window.desktopAPI.onOverlayVisibilityChanged((visible) => {
+    overlayActive = Boolean(visible);
+    if (els.toggleOverlayBtn) {
+      els.toggleOverlayBtn.classList.toggle('active', overlayActive);
+      els.toggleOverlayBtn.setAttribute('aria-pressed', String(overlayActive));
+      els.toggleOverlayBtn.textContent = overlayActive ? '👁 Ocultar Overlay' : '👁 Mostrar Overlay';
+    }
+  });
+}
+
+renderMappingGrid();
 
 // Inicialización
 renderSchematic('ps5');

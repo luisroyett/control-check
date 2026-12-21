@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "build": 9,
-  "notes": "Nuevo logotipo oficial de ControlRoyett."
+  "build": 10,
+  "notes": "Nuevo mapeo PC para juegos sin soporte de control y Overlay en segundo plano (Ctrl+Shift+M)."
 }

@@ -15,4 +15,15 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   onPopupData: (callback) => {
     ipcRenderer.on('popup-data', (_event, data) => callback(data));
   },
+  // Overlay de mapeo sobre juegos + inyección de teclas en segundo plano
+  toggleOverlay: () => ipcRenderer.send('toggle-overlay'),
+  setOverlayVisible: (visible) => ipcRenderer.send('set-overlay-visible', Boolean(visible)),
+  setKeyInjection: (enabled) => ipcRenderer.send('set-key-injection', Boolean(enabled)),
+  sendMappingState: (payload) => ipcRenderer.send('mapping-state-update', payload),
+  onOverlayData: (callback) => {
+    ipcRenderer.on('overlay-data', (_event, data) => callback(data));
+  },
+  onOverlayVisibilityChanged: (callback) => {
+    ipcRenderer.on('overlay-visibility-changed', (_event, visible) => callback(visible));
+  },
 });
