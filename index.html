@@ -7,7 +7,7 @@
   <title>ControlRoyett — Verificador de Controles (coss ui · Heurísticas de Nielsen)</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="apple-touch-icon" href="assets/logo.png" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <header class="topbar">
@@ -24,8 +24,8 @@
     <div class="topbar-status">
       <a
         id="download-app-btn"
-        class="btn btn-primary download-btn"
-        href="https://github.com/luisroyett/control-check/releases/latest/download/ControlRoyett-Setup-1.0.0.exe"
+        class="btn btn-primary download-btn desktop-hide"
+        href="https://github.com/luisroyett/control-check/releases/latest/download/ControlRoyett-Setup-1.1.0.exe"
         title="Descargar aplicación de escritorio instalable para Windows (x64)"
       >
         ⬇ Descargar App (.exe)
@@ -125,8 +125,9 @@
                 Probar en Modo Simulación
               </button>
               <a
-                class="btn btn-secondary download-btn"
-                href="https://github.com/luisroyett/control-check/releases/latest/download/ControlRoyett-Setup-1.0.0.exe"
+                id="download-overlay-btn"
+                class="btn btn-secondary download-btn desktop-hide"
+                href="https://github.com/luisroyett/control-check/releases/latest/download/ControlRoyett-Setup-1.1.0.exe"
               >
                 ⬇ Descargar para Windows (.exe)
               </a>
@@ -257,17 +258,28 @@
           <div class="profile-group">
             <label for="mapping-preset-select" class="toolbar-label">Perfil de juego:</label>
             <select id="mapping-preset-select" class="select-input">
-              <option value="fps-action">Acción / Shooter PC (WASD)</option>
-              <option value="platformer">Plataformas / Emulador (Flechas)</option>
-              <option value="racing">Carreras / Conducción</option>
+              <option value="fps-shooter">FPS / Shooter (CoD · CS2 · Valorant · Fortnite)</option>
+              <option value="minecraft">Minecraft Java Edition (WASD + Mouse)</option>
+              <option value="action-rpg">Acción RPG / Souls-like (Elden Ring · Genshin)</option>
+              <option value="gta-sandbox">GTA / Mundo Abierto (A pie + Vehículo)</option>
+              <option value="fighting">Juegos de Lucha (Street Fighter · Tekken · MK)</option>
+              <option value="platformer">Plataformas / Metroidvania (Hollow Knight · Celeste)</option>
+              <option value="racing">Carreras / Simulador (Forza · NFS · ETS2)</option>
               <option value="custom">Personalizado</option>
             </select>
           </div>
           <div class="profile-group">
-            <label for="stick-map-select" class="toolbar-label">Stick Izquierdo:</label>
+            <label for="stick-map-select" class="toolbar-label">Stick Izq:</label>
             <select id="stick-map-select" class="select-input">
               <option value="wasd">W / A / S / D</option>
               <option value="arrows">Flechas (↑ ↓ ← →)</option>
+              <option value="none">Desactivado</option>
+            </select>
+          </div>
+          <div class="profile-group">
+            <label for="right-stick-map-select" class="toolbar-label">Stick Der:</label>
+            <select id="right-stick-map-select" class="select-input">
+              <option value="mouse">Mouse / Cámara</option>
               <option value="none">Desactivado</option>
             </select>
           </div>
@@ -303,6 +315,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

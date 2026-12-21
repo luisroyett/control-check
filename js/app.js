@@ -1,11 +1,11 @@
-import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=10';
-import { buildControllerSVG } from './svg-schematics.js?v=10';
-import { GamepadEngine } from './gamepad-engine.js?v=10';
-import { SoundEngine } from './sound-engine.js?v=10';
-import { MAPPING_PRESETS, loadMappingConfig, saveMappingConfig, resolveKeyCode, getKeyLabel, getKeyVk } from './mapping-profiles.js?v=10';
+import { CONTROLLER_PROFILES, detectControllerProfile, parseHardwareIds, getButtonIcon } from './controller-profiles.js?v=11';
+import { buildControllerSVG } from './svg-schematics.js?v=11';
+import { GamepadEngine } from './gamepad-engine.js?v=11';
+import { SoundEngine } from './sound-engine.js?v=11';
+import { MAPPING_PRESETS, loadMappingConfig, saveMappingConfig, resolveKeyCode, getKeyLabel, getKeyAction, getKeyVk } from './mapping-profiles.js?v=11';
 
-const APP_VERSION = '1.0.0';
-const APP_BUILD = 10;
+const APP_VERSION = '1.1.0';
+const APP_BUILD = 11;
 
 const els = {
   statusPill: document.getElementById('status-pill'),
@@ -56,6 +56,7 @@ const els = {
   mappingBody: document.getElementById('mapping-body'),
   mappingPresetSelect: document.getElementById('mapping-preset-select'),
   stickMapSelect: document.getElementById('stick-map-select'),
+  rightStickMapSelect: document.getElementById('right-stick-map-select'),
   mappingGrid: document.getElementById('mapping-grid'),
 };
 
@@ -293,7 +294,8 @@ function updateVisuals(snapshot) {
       const pct = ((val + 1) / 2) * 100;
       fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
     }
-    label.textContent = val.toFixed(3);
+    if (label) {
+      label.textContent = val.toFixed(3);
     }
   });
 
@@ -301,14 +303,16 @@ function updateVisuals(snapshot) {
   renderMappingActiveStates(buttons);
   if (window.desktopAPI?.isDesktop && (overlayActive || injectKeysActive)) {
     const activeVks = [];
+    const activeMouse = [];
     const items = [];
     const mapBtns = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
     mapBtns.forEach((idx) => {
       const code = mappingConfig.buttons[idx];
       const isPressed = Boolean(buttons[idx] && (buttons[idx].pressed || buttons[idx].value > 0.1));
       if (isPressed && code) {
-        const vk = getKeyVk(code);
-        if (vk) activeVks.push(vk);
+        const action = getKeyAction(code);
+        if (action?.vk) activeVks.push(action.vk);
+        if (action?.mouse) activeMouse.push(action.mouse);
       }
       if (code) {
         items.push({
@@ -333,6 +337,17 @@ function updateVisuals(snapshot) {
       if (lx > thr) activeVks.push(getKeyVk(rightCode));
     }
 
+    // Stick Derecho -> Mouse / Cámara
+    let mouseDelta = null;
+    if (mappingConfig.rightStickMode === 'mouse') {
+      const thr = Math.max(0.12, deadzone);
+      const dx = Math.abs(rx) > thr ? Math.round(rx * 16) : 0;
+      const dy = Math.abs(ry) > thr ? Math.round(ry * 16) : 0;
+      if (dx !== 0 || dy !== 0) {
+        mouseDelta = { dx, dy };
+      }
+    }
+
     const presetName = MAPPING_PRESETS[mappingConfig.presetId]?.name || 'Personalizado';
     window.desktopAPI.sendMappingState({
       controllerName: profile.shortName,
@@ -340,6 +355,8 @@ function updateVisuals(snapshot) {
       injectKeys: injectKeysActive,
       items,
       activeVks,
+      activeMouse,
+      mouseDelta,
     });
   }
 }
@@ -543,7 +560,8 @@ mobileTabs.forEach((tab) => {
 
 // Integración de ventana emergente en App de Escritorio Windows
 if (window.desktopAPI?.isDesktop) {
-  if (els.downloadAppBtn) els.downloadAppBtn.hidden = true;
+  document.body.classList.add('is-desktop');
+  document.querySelectorAll('.desktop-hide').forEach((el) => { el.hidden = true; });
   if (els.popupTestBtn) {
     els.popupTestBtn.hidden = false;
     els.popupTestBtn.addEventListener('click', () => {
@@ -598,11 +616,28 @@ async function checkWebUpdates() {
 
 if (window.desktopAPI?.isDesktop) {
   window.desktopAPI.onUpdateAvailable((info) => {
-    showUpdateBanner({
-      text: `Nueva actualización v${info.version} disponible para Windows (tienes v${info.currentVersion}).`,
-      actionLabel: 'Descargar v' + info.version,
-      onAction: () => window.desktopAPI.openExternal(info.downloadUrl),
-    });
+    if (info.mode === 'live-ota') {
+      showUpdateBanner({
+        text: `Nueva actualización (#${info.build}) lista: ${info.notes}`,
+        actionLabel: 'Actualizar ahora',
+        onAction: async () => {
+          els.updateActionBtn.disabled = true;
+          els.updateActionBtn.textContent = 'Actualizando...';
+          const res = await window.desktopAPI.applyLiveUpdate();
+          if (!res?.ok) {
+            els.updateActionBtn.disabled = false;
+            els.updateActionBtn.textContent = 'Reintentar';
+            showToast('Error al actualizar: ' + (res?.error || 'sin conexión'));
+          }
+        },
+      });
+    } else {
+      showUpdateBanner({
+        text: `Nueva versión v${info.version} disponible para Windows.`,
+        actionLabel: 'Descargar v' + info.version,
+        onAction: () => window.desktopAPI.openExternal(info.downloadUrl),
+      });
+    }
   });
 } else {
   checkWebUpdates();
@@ -651,8 +686,15 @@ function renderMappingActiveStates(buttons) {
 }
 
 if (els.mappingPresetSelect && els.stickMapSelect) {
-  els.mappingPresetSelect.value = mappingConfig.presetId || 'custom';
+  els.mappingPresetSelect.value = MAPPING_PRESETS[mappingConfig.presetId] ? mappingConfig.presetId : 'custom';
   els.stickMapSelect.value = mappingConfig.stickMode || 'wasd';
+  if (els.rightStickMapSelect) {
+    els.rightStickMapSelect.value = mappingConfig.rightStickMode || 'mouse';
+    els.rightStickMapSelect.addEventListener('change', (e) => {
+      mappingConfig.rightStickMode = e.target.value;
+      saveMappingConfig(mappingConfig);
+    });
+  }
 
   els.mappingPresetSelect.addEventListener('change', (e) => {
     const preset = MAPPING_PRESETS[e.target.value];
@@ -660,9 +702,11 @@ if (els.mappingPresetSelect && els.stickMapSelect) {
       mappingConfig = {
         presetId: preset.id,
         stickMode: preset.stickMode,
+        rightStickMode: preset.rightStickMode || 'none',
         buttons: { ...preset.buttons },
       };
       els.stickMapSelect.value = preset.stickMode;
+      if (els.rightStickMapSelect) els.rightStickMapSelect.value = mappingConfig.rightStickMode;
       saveMappingConfig(mappingConfig);
       renderMappingGrid();
       showToast(`Perfil aplicado: ${preset.name}`);

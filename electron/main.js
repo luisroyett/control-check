@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, Menu, Tray, screen, nativeImage, shell, globalShortcut } = require('electron');
 const https = require('https');
+const fs = require('fs');
 const path = require('path');
 const { WindowsInputInjector } = require('./input-injector');
 
@@ -10,8 +11,124 @@ let tray = null;
 let popupTimer = null;
 let isQuitting = false;
 let overlayVisible = false;
-let lastNotifiedVersion = null;
+let lastNotifiedBuild = null;
 const inputInjector = new WindowsInputInjector();
+
+const LIVE_BASE_URL = 'https://luisroyett.github.io/control-check';
+const LIVE_FILES = [
+  'version.json',
+  'index.html',
+  'styles.css',
+  'js/app.js',
+  'js/controller-profiles.js',
+  'js/gamepad-engine.js',
+  'js/mapping-profiles.js',
+  'js/sound-engine.js',
+  'js/svg-schematics.js',
+];
+
+function getLiveAppDir() {
+  return path.join(app.getPath('userData'), 'live-app');
+}
+
+function readJsonSafe(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function getActiveAppInfo() {
+  const bundledDir = path.join(__dirname, '..');
+  const bundledMeta = readJsonSafe(path.join(bundledDir, 'version.json')) || { version: app.getVersion(), build: 1 };
+  const liveDir = getLiveAppDir();
+  const liveMeta = readJsonSafe(path.join(liveDir, 'version.json'));
+
+  if (liveMeta && Number(liveMeta.build) > Number(bundledMeta.build) && fs.existsSync(path.join(liveDir, 'index.html'))) {
+    return { dir: liveDir, indexPath: path.join(liveDir, 'index.html'), meta: liveMeta };
+  }
+  return { dir: bundledDir, indexPath: path.join(bundledDir, 'index.html'), meta: bundledMeta };
+}
+
+function fetchText(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      { headers: { 'User-Agent': 'ControlRoyett-Desktop', 'Cache-Control': 'no-cache' }, timeout: 10000 },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let raw = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => { raw += chunk; });
+        res.on('end', () => resolve(raw));
+      }
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function checkLiveUpdates() {
+  try {
+    const raw = await fetchText(`${LIVE_BASE_URL}/version.json?t=${Date.now()}`);
+    const remote = JSON.parse(raw);
+    const active = getActiveAppInfo();
+    const remoteBuild = Number(remote.build) || 0;
+    const localBuild = Number(active.meta.build) || 0;
+
+    if (remoteBuild > localBuild) {
+      const payload = {
+        mode: 'live-ota',
+        version: remote.version || app.getVersion(),
+        build: remoteBuild,
+        currentBuild: localBuild,
+        notes: remote.notes || 'Nueva actualización lista para aplicar sin reinstalar.',
+      };
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('update-available', payload);
+      }
+      if (lastNotifiedBuild !== remoteBuild) {
+        lastNotifiedBuild = remoteBuild;
+        showFloatingPopup({
+          type: 'update',
+          version: `${payload.version} (#${remoteBuild})`,
+          name: 'Actualización de ControlRoyett lista',
+          detectedLabel: 'Ábrela y haz clic en "Actualizar ahora" sin reinstalar',
+          profileId: 'generic',
+        });
+      }
+    }
+  } catch {
+    // Sin conexión o error temporal
+  }
+}
+
+async function applyLiveUpdate() {
+  const liveDir = getLiveAppDir();
+  const bundledAssets = path.join(__dirname, '..', 'assets');
+  const liveAssets = path.join(liveDir, 'assets');
+
+  if (!fs.existsSync(liveAssets)) {
+    fs.cpSync(bundledAssets, liveAssets, { recursive: true });
+  }
+
+  for (const rel of LIVE_FILES) {
+    const content = await fetchText(`${LIVE_BASE_URL}/${rel}?t=${Date.now()}`);
+    const target = path.join(liveDir, rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content, 'utf8');
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    await mainWindow.loadFile(path.join(liveDir, 'index.html'));
+  }
+  return { ok: true };
+}
 
 function compareSemver(a = '0.0.0', b = '0.0.0') {
   const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -106,9 +223,10 @@ function createMainWindow() {
     },
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'index.html'));
+  const activeInfo = getActiveAppInfo();
+  mainWindow.loadFile(activeInfo.indexPath);
   mainWindow.webContents.once('did-finish-load', () => {
-    checkGitHubRelease();
+    checkLiveUpdates();
   });
 
   mainWindow.on('close', (event) => {
@@ -315,7 +433,15 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('check-for-updates', () => {
-    checkGitHubRelease();
+    checkLiveUpdates();
+  });
+
+  ipcMain.handle('apply-live-update', async () => {
+    try {
+      return await applyLiveUpdate();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 
   ipcMain.on('toggle-overlay', () => {
@@ -334,8 +460,12 @@ app.whenReady().then(() => {
     if (overlayVisible && overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.webContents.send('overlay-data', payload);
     }
-    if (payload && Array.isArray(payload.activeVks)) {
-      inputInjector.syncPressedVks(payload.activeVks);
+    if (payload) {
+      inputInjector.syncState({
+        activeVks: payload.activeVks || [],
+        activeMouse: payload.activeMouse || [],
+        mouseDelta: payload.mouseDelta || null,
+      });
     }
   });
 
@@ -343,7 +473,7 @@ app.whenReady().then(() => {
     setOverlayVisibility(!overlayVisible);
   });
 
-  setInterval(checkGitHubRelease, 15 * 60 * 1000);
+  setInterval(checkLiveUpdates, 2 * 60 * 1000);
 });
 
 app.on('second-instance', () => {

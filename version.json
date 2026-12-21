@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
-  "build": 10,
-  "notes": "Nuevo mapeo PC para juegos sin soporte de control y Overlay en segundo plano (Ctrl+Shift+M)."
+  "version": "1.1.0",
+  "build": 11,
+  "notes": "Corrección de detección web, 7 perfiles de juegos PC con mouse, y actualización OTA directa en la app."
 }

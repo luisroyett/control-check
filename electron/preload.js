@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   closePopup: () => ipcRenderer.send('close-popup'),
   openExternal: (url) => ipcRenderer.send('open-external', url),
   checkForUpdates: () => ipcRenderer.send('check-for-updates'),
+  applyLiveUpdate: () => ipcRenderer.invoke('apply-live-update'),
   onUpdateAvailable: (callback) => {
     ipcRenderer.on('update-available', (_event, data) => callback(data));
   },

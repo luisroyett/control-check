@@ -1,7 +1,7 @@
 {
   "name": "controlroyett",
   "productName": "ControlRoyett",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "ControlRoyett — Verificador de controles en tiempo real para Windows (PS3/PS4/PS5, Xbox, Switch, Wii U y Genéricos)",
   "main": "electron/main.js",
   "scripts": {
@@ -20,6 +20,7 @@
     "files": [
       "index.html",
       "styles.css",
+      "version.json",
       "js/**/*",
       "assets/**/*",
       "electron/**/*"

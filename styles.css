@@ -38,6 +38,10 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+body.is-desktop .desktop-hide {
+  display: none !important;
+}
+
 .mono {
   font-family: var(--font-mono);
 }

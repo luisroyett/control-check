@@ -1,9 +1,13 @@
 /**
- * Perfiles de mapeo de control a teclado PC para juegos sin soporte nativo.
- * Incluye códigos Virtual-Key (VK) de Windows para inyección directa en segundo plano.
+ * Perfiles de mapeo de control a teclado/mouse PC para juegos sin soporte nativo.
+ * Inspirado en perfiles populares de AntiMicroX, controller-input y gamepad-mapping en GitHub.
+ * Incluye códigos Virtual-Key (VK) de Windows y acciones de mouse.
  */
 
 export const VK_MAP = {
+  MouseLeft: { label: 'Click Izq.', mouse: 'left' },
+  MouseRight: { label: 'Click Der.', mouse: 'right' },
+  MouseMiddle: { label: 'Click Med.', mouse: 'middle' },
   Space: { label: 'Espacio', vk: 0x20 },
   Enter: { label: 'Enter', vk: 0x0D },
   Shift: { label: 'Shift', vk: 0x10 },
@@ -29,47 +33,152 @@ export const VK_MAP = {
   KeyZ: { label: 'Z', vk: 0x5A },
   KeyX: { label: 'X', vk: 0x58 },
   KeyG: { label: 'G', vk: 0x47 },
+  KeyH: { label: 'H', vk: 0x48 },
+  KeyU: { label: 'U', vk: 0x55 },
+  KeyI: { label: 'I', vk: 0x49 },
+  KeyO: { label: 'O', vk: 0x4F },
+  KeyJ: { label: 'J', vk: 0x4A },
+  KeyK: { label: 'K', vk: 0x4B },
+  KeyL: { label: 'L', vk: 0x4C },
   Digit1: { label: '1', vk: 0x31 },
   Digit2: { label: '2', vk: 0x32 },
   Digit3: { label: '3', vk: 0x33 },
   Digit4: { label: '4', vk: 0x34 },
+  Digit5: { label: '5', vk: 0x35 },
+  Digit6: { label: '6', vk: 0x36 },
 };
 
 export const MAPPING_PRESETS = {
-  'fps-action': {
-    id: 'fps-action',
-    name: 'Acción / Shooter PC (WASD)',
+  'fps-shooter': {
+    id: 'fps-shooter',
+    name: 'FPS / Shooter (CoD · CS2 · Valorant · Fortnite)',
     stickMode: 'wasd',
+    rightStickMode: 'mouse',
     buttons: {
-      0: 'Space',
-      1: 'KeyC',
-      2: 'KeyR',
-      3: 'KeyE',
-      4: 'KeyQ',
-      5: 'KeyF',
-      6: 'Shift',
-      7: 'Enter',
-      8: 'Tab',
-      9: 'Escape',
-      10: 'Shift',
-      11: 'KeyV',
+      0: 'Space',       // Saltar
+      1: 'KeyC',        // Agacharse
+      2: 'KeyR',        // Recargar
+      3: 'Digit1',      // Cambiar arma
+      4: 'KeyQ',        // Habilidad / Táctica
+      5: 'KeyG',        // Granada / Equipo
+      6: 'MouseRight',  // Apuntar (L2/LT)
+      7: 'MouseLeft',   // Disparar (R2/RT)
+      8: 'Tab',         // Marcador / Mapa
+      9: 'Escape',      // Menú / Pausa
+      10: 'Shift',      // Correr (L3)
+      11: 'KeyV',       // Cuerpo a cuerpo (R3)
       12: 'Digit1',
       13: 'Digit2',
       14: 'Digit3',
       15: 'Digit4',
     },
   },
+  minecraft: {
+    id: 'minecraft',
+    name: 'Minecraft Java Edition (WASD + Mouse)',
+    stickMode: 'wasd',
+    rightStickMode: 'mouse',
+    buttons: {
+      0: 'Space',       // Saltar
+      1: 'KeyQ',        // Soltar ítem
+      2: 'KeyE',        // Inventario
+      3: 'KeyF',        // Cambiar mano
+      4: 'Digit1',      // Hotbar 1
+      5: 'Digit2',      // Hotbar 2
+      6: 'MouseRight',  // Colocar / Usar
+      7: 'MouseLeft',   // Romper / Atacar
+      8: 'Tab',         // Lista jugadores
+      9: 'Escape',      // Pausa
+      10: 'Control',    // Sprint (L3)
+      11: 'Shift',      // Agacharse (R3)
+      12: 'Digit3',
+      13: 'Digit4',
+      14: 'Digit5',
+      15: 'Digit6',
+    },
+  },
+  'action-rpg': {
+    id: 'action-rpg',
+    name: 'Acción RPG / Souls-like (Elden Ring · Genshin)',
+    stickMode: 'wasd',
+    rightStickMode: 'mouse',
+    buttons: {
+      0: 'Space',       // Esquivar / Rodar
+      1: 'KeyE',        // Interactuar
+      2: 'KeyR',        // Curarse / Poción
+      3: 'KeyQ',        // Fijar objetivo
+      4: 'MouseRight',  // Bloquear / Parry (L1)
+      5: 'MouseLeft',   // Ataque ligero (R1)
+      6: 'KeyF',        // Habilidad / Ceniza (L2)
+      7: 'Shift',       // Ataque fuerte (R2)
+      8: 'KeyM',        // Mapa
+      9: 'Escape',      // Menú
+      10: 'Control',    // Sigilo / Agacharse
+      11: 'KeyV',       // Centrar cámara
+      12: 'Digit1',
+      13: 'Digit2',
+      14: 'Digit3',
+      15: 'Digit4',
+    },
+  },
+  'gta-sandbox': {
+    id: 'gta-sandbox',
+    name: 'GTA / Mundo Abierto (A pie + Vehículo)',
+    stickMode: 'wasd',
+    rightStickMode: 'mouse',
+    buttons: {
+      0: 'Space',       // Saltar / Freno de mano
+      1: 'KeyC',        // Agacharse / Cámara
+      2: 'KeyR',        // Recargar
+      3: 'KeyF',        // Entrar / Salir vehículo
+      4: 'Tab',         // Rueda de armas
+      5: 'KeyQ',        // Cobertura
+      6: 'MouseRight',  // Apuntar / Freno
+      7: 'MouseLeft',   // Disparar / Acelerar
+      8: 'KeyV',        // Cambiar vista
+      9: 'Escape',      // Menú / Mapa
+      10: 'Shift',      // Correr
+      11: 'KeyH',       // Bocina / Mirar atrás
+      12: 'ArrowUp',
+      13: 'ArrowDown',
+      14: 'ArrowLeft',
+      15: 'ArrowRight',
+    },
+  },
+  fighting: {
+    id: 'fighting',
+    name: 'Juegos de Lucha (Street Fighter · Tekken · MK)',
+    stickMode: 'arrows',
+    rightStickMode: 'none',
+    buttons: {
+      0: 'KeyJ',        // Patada débil
+      1: 'KeyK',        // Patada fuerte
+      2: 'KeyU',        // Puño débil
+      3: 'KeyI',        // Puño fuerte
+      4: 'Space',       // Agarre / Especial
+      5: 'KeyO',        // Puño pesado
+      6: 'Shift',       // Bloqueo / Ex
+      7: 'KeyL',        // Patada pesada
+      8: 'Backspace',
+      9: 'Enter',
+      12: 'ArrowUp',
+      13: 'ArrowDown',
+      14: 'ArrowLeft',
+      15: 'ArrowRight',
+    },
+  },
   platformer: {
     id: 'platformer',
-    name: 'Plataformas / Emulador (Flechas)',
+    name: 'Plataformas / Metroidvania (Hollow Knight · Celeste)',
     stickMode: 'arrows',
+    rightStickMode: 'none',
     buttons: {
-      0: 'KeyZ',
-      1: 'KeyX',
-      2: 'KeyC',
-      3: 'KeyA',
-      4: 'KeyQ',
-      5: 'KeyW',
+      0: 'KeyZ',        // Saltar
+      1: 'KeyC',        // Dash / Esquivar
+      2: 'KeyX',        // Atacar
+      3: 'KeyA',        // Habilidad / Foco
+      4: 'KeyQ',        // Mapa rápido
+      5: 'KeyS',        // Super Dash
       6: 'Shift',
       7: 'Space',
       8: 'Backspace',
@@ -82,17 +191,18 @@ export const MAPPING_PRESETS = {
   },
   racing: {
     id: 'racing',
-    name: 'Carreras / Conducción',
+    name: 'Carreras / Simulador (Forza · NFS · ETS2)',
     stickMode: 'wasd',
+    rightStickMode: 'none',
     buttons: {
-      0: 'Space',
-      1: 'Shift',
-      2: 'KeyC',
-      3: 'KeyR',
-      4: 'KeyQ',
-      5: 'KeyE',
-      6: 'KeyS',
-      7: 'KeyW',
+      0: 'Space',       // Freno de mano
+      1: 'Shift',       // Nitro / Boost
+      2: 'KeyE',        // Subir marcha
+      3: 'KeyC',        // Cambiar cámara
+      4: 'KeyQ',        // Bajar marcha
+      5: 'KeyH',        // Bocina
+      6: 'KeyS',        // Frenar / Reversa
+      7: 'KeyW',        // Acelerar
       8: 'Tab',
       9: 'Escape',
       12: 'ArrowUp',
@@ -103,7 +213,7 @@ export const MAPPING_PRESETS = {
   },
 };
 
-const STORAGE_KEY = 'controlroyett_mapping_v1';
+const STORAGE_KEY = 'controlroyett_mapping_v2';
 
 export function loadMappingConfig() {
   try {
@@ -112,10 +222,12 @@ export function loadMappingConfig() {
   } catch {
     // Usar preset por defecto
   }
+  const def = MAPPING_PRESETS['fps-shooter'];
   return {
-    presetId: 'fps-action',
-    stickMode: MAPPING_PRESETS['fps-action'].stickMode,
-    buttons: { ...MAPPING_PRESETS['fps-action'].buttons },
+    presetId: def.id,
+    stickMode: def.stickMode,
+    rightStickMode: def.rightStickMode,
+    buttons: { ...def.buttons },
   };
 }
 
@@ -123,9 +235,6 @@ export function saveMappingConfig(cfg) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
 }
 
-/**
- * Convierte un KeyboardEvent.code o tecla en un código soportado + VK.
- */
 export function resolveKeyCode(code, key) {
   if (VK_MAP[code]) return code;
   if (/^Key[A-Z]$/.test(code)) {
@@ -157,7 +266,11 @@ export function getKeyLabel(code) {
   return VK_MAP[code]?.label || code;
 }
 
-export function getKeyVk(code) {
+export function getKeyAction(code) {
   if (!code) return null;
+  return VK_MAP[code] || null;
+}
+
+export function getKeyVk(code) {
   return VK_MAP[code]?.vk || null;
 }
