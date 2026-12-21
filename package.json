@@ -1,0 +1,50 @@
+{
+  "name": "controlroyett",
+  "productName": "ControlRoyett",
+  "version": "1.0.0",
+  "description": "ControlRoyett — Verificador de controles en tiempo real para Windows (PS3/PS4/PS5, Xbox, Switch, Wii U y Genéricos)",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "build": "electron-builder --win nsis"
+  },
+  "author": "Luis Royett",
+  "license": "MIT",
+  "build": {
+    "appId": "com.luisroyett.controlroyett",
+    "productName": "ControlRoyett",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "js/**/*",
+      "assets/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ControlRoyett-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ControlRoyett"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

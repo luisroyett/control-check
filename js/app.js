@@ -11,6 +11,7 @@ const els = {
   detectedChip: document.getElementById('detected-chip'),
   simToggleBtn: document.getElementById('sim-toggle-btn'),
   vibrateBtn: document.getElementById('vibrate-btn'),
+  popupTestBtn: document.getElementById('popup-test-btn'),
   clearBtn: document.getElementById('clear-btn'),
   helpBtn: document.getElementById('help-btn'),
   helpModal: document.getElementById('help-modal'),
@@ -293,13 +294,31 @@ function logButtonEvent(btnIndex, value, snapshot) {
 }
 
 const engine = new GamepadEngine({
-  onConnectionChange: (slots, connectedPad) => {
+  onConnectionChange: (slots, connectedPad, disconnectedPad) => {
     if (connectedPad) {
       const det = detectControllerProfile(connectedPad);
       showToast(`Conectado: ${det.detectedLabel}`);
       if (manualOverride === 'auto' && det.profile.id !== currentProfileId) {
         renderSchematic(det.profile.id);
       }
+      if (window.desktopAPI?.isDesktop) {
+        window.desktopAPI.notifyControllerConnected({
+          name: det.profile.name,
+          detectedLabel: det.detectedLabel,
+          rawId: connectedPad.id,
+          slot: connectedPad.index + 1,
+          profileId: det.profile.id,
+        });
+      }
+    } else if (disconnectedPad && window.desktopAPI?.isDesktop) {
+      const det = detectControllerProfile(disconnectedPad);
+      window.desktopAPI.notifyControllerDisconnected({
+        name: det.profile.shortName,
+        detectedLabel: 'Control desconectado',
+        rawId: disconnectedPad.id,
+        slot: disconnectedPad.index + 1,
+        profileId: det.profile.id,
+      });
     }
   },
   onButtonEvent: logButtonEvent,
@@ -432,6 +451,20 @@ mobileTabs.forEach((tab) => {
     });
   });
 });
+
+// Integración de ventana emergente en App de Escritorio Windows
+if (window.desktopAPI?.isDesktop && els.popupTestBtn) {
+  els.popupTestBtn.hidden = false;
+  els.popupTestBtn.addEventListener('click', () => {
+    const profile = CONTROLLER_PROFILES[currentProfileId] || CONTROLLER_PROFILES.generic;
+    window.desktopAPI.testPopup({
+      name: profile.name,
+      detectedLabel: `${profile.shortName} · Conexión activa en tiempo real`,
+      slot: engine.activeSlot + 1,
+      profileId: profile.id,
+    });
+  });
+}
 
 // Inicialización
 renderSchematic('ps5');

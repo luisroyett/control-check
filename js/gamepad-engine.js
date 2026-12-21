@@ -13,6 +13,7 @@ export class GamepadEngine {
     this.lastFrameTime = performance.now();
     this.fpsSamples = [];
     this.prevButtons = [];
+    this.knownSlotIds = [null, null, null, null];
     this.simulationMode = false;
 
     // Estado simulado (para pruebas sin control físico o verificación visual)
@@ -42,17 +43,19 @@ export class GamepadEngine {
     this.activeSlot = e.gamepad.index;
     this.simulationMode = false;
     this.prevButtons = [];
-    this.onConnectionChange(this.getConnectedSlots(), e.gamepad);
+    this.knownSlotIds[e.gamepad.index] = e.gamepad.id;
+    this.onConnectionChange(this.getConnectedSlots(), e.gamepad, null);
   }
 
   _handleDisconnect(e) {
     const slots = this.getConnectedSlots();
+    this.knownSlotIds[e.gamepad.index] = null;
     if (this.activeSlot === e.gamepad.index) {
       const firstActive = slots.findIndex(Boolean);
       this.activeSlot = firstActive >= 0 ? firstActive : 0;
     }
     this.prevButtons = [];
-    this.onConnectionChange(slots, null);
+    this.onConnectionChange(slots, null, e.gamepad);
   }
 
   getConnectedSlots() {
@@ -129,6 +132,19 @@ export class GamepadEngine {
       : 60;
 
     const slots = this.getConnectedSlots();
+    // Detección en tiempo real por sondeo (respalda gamepadconnected en segundo plano)
+    slots.forEach((pad, idx) => {
+      const prevId = this.knownSlotIds[idx];
+      const currId = pad ? pad.id : null;
+      if (currId && currId !== prevId) {
+        this.knownSlotIds[idx] = currId;
+        this.activeSlot = idx;
+        this.onConnectionChange(slots, pad, null);
+      } else if (!currId && prevId) {
+        this.knownSlotIds[idx] = null;
+        this.onConnectionChange(slots, null, { index: idx, id: prevId });
+      }
+    });
     const realGamepad = slots[this.activeSlot];
 
     let snapshot = null;
