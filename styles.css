@@ -89,6 +89,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .status-pill {
@@ -275,6 +276,10 @@ body {
 
 .download-btn {
   white-space: nowrap;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .btn-primary:hover {
@@ -562,6 +567,13 @@ body {
   font-size: 0.78rem !important;
   color: #7dd3fc !important;
   margin-bottom: 16px !important;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
 
 /* Telemetry Column */
